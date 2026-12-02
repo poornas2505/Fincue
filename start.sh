@@ -19,12 +19,23 @@ echo ""
 BACKEND_PORT="${BEEWISE_BACKEND_PORT:-8000}"
 FRONTEND_PORT="${BEEWISE_FRONTEND_PORT:-3000}"
 ADMIN_PORT="${BEEWISE_ADMIN_PORT:-3001}"
-# With HTTPS enabled, the plain HTTP ports stay on this computer only.
+# The app listens on this computer only. To reach it from other devices, set
+# BEEWISE_HTTPS=1, which keeps the plain HTTP ports local and shares one HTTPS
+# address. BEEWISE_HOST=0.0.0.0 still works but sends sign-in tokens and bank
+# data over plain HTTP, so it is only for a network you fully trust.
 if [ "${BEEWISE_HTTPS:-}" = "1" ]; then
     APP_HOST="127.0.0.1"
 else
-    APP_HOST="${BEEWISE_HOST:-0.0.0.0}"
+    APP_HOST="${BEEWISE_HOST:-127.0.0.1}"
 fi
+case "$APP_HOST" in
+    127.*|localhost|::1) APP_HOST_IS_LOCAL=1 ;;
+    *)
+        APP_HOST_IS_LOCAL=0
+        echo "${YELLOW}BEEWISE_HOST=${APP_HOST}: other devices on this network can reach BeeWise over plain HTTP.${NC}"
+        echo "${YELLOW}Use BEEWISE_HTTPS=1 instead to share it over HTTPS.${NC}"
+        ;;
+esac
 
 ensure_data_services
 
@@ -147,7 +158,7 @@ echo "  Backend:           http://localhost:${BACKEND_PORT}"
 echo "  API Docs:          http://localhost:${BACKEND_PORT}/docs"
 if command -v ip >/dev/null 2>&1; then
     LAN_IP="$(ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1)"
-    if [ -n "$LAN_IP" ]; then
+    if [ -n "$LAN_IP" ] && { [ "${BEEWISE_HTTPS:-}" = "1" ] || [ "$APP_HOST_IS_LOCAL" = "0" ]; }; then
         echo ""
         echo "  Other computers on this network:"
         if [ "${BEEWISE_HTTPS:-}" = "1" ]; then

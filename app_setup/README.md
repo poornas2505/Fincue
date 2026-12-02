@@ -55,6 +55,10 @@ Press **Ctrl + C** in the terminal (Windows, Linux, or macOS) to stop the server
 
 After saving, restart your BeeWise backend so it picks up the new values.
 
+The tool listens on `127.0.0.1` only and refuses requests that do not come from
+its own page on `localhost`, because it writes secrets to `backend/.env`. Open it
+on the computer that runs it. Stop it with Ctrl + C when you are done.
+
 ## Backend .env path
 
 The tool updates:
