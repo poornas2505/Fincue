@@ -8,7 +8,7 @@ If you would rather be walked through this in a small GUI that writes the values
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/apis/credentials) and sign in.
 2. Click the project dropdown at the top, then **New Project**.
-3. Name it (for example `BeeWise`) and click **Create**.
+3. Name it (for example `FinCue`) and click **Create**.
 4. Make sure the new project is selected in the dropdown.
 
 ## 2. Configure the OAuth consent screen
@@ -23,14 +23,14 @@ If you would rather be walked through this in a small GUI that writes the values
 
 1. Go to **APIs & Services > Credentials**.
 2. Click **Create Credentials > OAuth client ID**.
-3. Application type: **Web application**. Name it anything, for example `BeeWise Web Client`.
+3. Application type: **Web application**. Name it anything, for example `FinCue Web Client`.
 4. Under **Authorized redirect URIs**, add:
    ```
    http://localhost:8000/auth/google/callback
    ```
 5. Click **Create**, then copy the **Client ID** and **Client Secret**.
 
-## 4. Configure BeeWise
+## 4. Configure FinCue
 
 Add the credentials to `backend/.env`:
 
@@ -50,7 +50,7 @@ Restart the backend so it picks up the new values (`./stop.sh` then `./start.sh`
    ```
    This should return JSON containing an `authorization_url`, not an error.
 2. Open http://localhost:3000 and click **Continue with Google**.
-3. Sign in on Google's consent screen. You should land back in BeeWise, signed in.
+3. Sign in on Google's consent screen. You should land back in FinCue, signed in.
 
 ## How it works
 

@@ -242,7 +242,7 @@ export default function SettingsPage() {
                 })}
               </div>
               <p className="mt-3 text-sm text-gray-600">
-                To change your plan, contact BeeWise support.
+                To change your plan, contact FinCue support.
               </p>
             </div>
           </div>

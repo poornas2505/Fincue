@@ -1,8 +1,8 @@
-# BeeWise 🐝
+# FinCue 🐝
 
 Personal finance application with Plaid integration for tracking bank accounts and investments.
 
-BeeWise is an MVP personal finance platform that:
+FinCue is an MVP personal finance platform that:
 - Connects bank and brokerage accounts via Plaid
 - Syncs transactions and investment holdings
 - Provides cashflow insights, runway calculations, and spending analysis
@@ -11,7 +11,7 @@ BeeWise is an MVP personal finance platform that:
 
 ## Not implemented yet
 
-BeeWise is an MVP. Before running it for anyone other than yourself, know what it does not do yet:
+FinCue is an MVP. Before running it for anyone other than yourself, know what it does not do yet:
 
 - Rate limiting covers only sign-in, sign-up, sync and the Plaid webhook. Other endpoints are not limited.
 - Password sign-up does not verify the email address, and there is no password reset by email or two-factor sign-in.
@@ -30,7 +30,7 @@ You need Python 3.11+, Node.js 20.9+, PostgreSQL 14+, Redis, and a free [Plaid](
 # Backend
 cd backend
 pip install -r requirements.txt
-createdb beewise
+createdb fincue
 cp .env.example .env
 python3 scripts/generate_keys.py     # paste the two keys, and your Plaid keys, into .env
 alembic upgrade head
@@ -45,7 +45,7 @@ npm run dev
 
 Open http://localhost:3000, click **Connect Account**, and sign in to the Plaid sandbox with `user_good` / `pass_good`.
 
-Once everything is installed, `./start.sh` and `./stop.sh` start and stop all services, and `./dev.sh` runs them with auto-reload. `BEEWISE_PROD=1 ./start.sh` runs optimized builds without the development servers.
+Once everything is installed, `./start.sh` and `./stop.sh` start and stop all services, and `./dev.sh` runs them with auto-reload. `FINCUE_PROD=1 ./start.sh` runs optimized builds without the development servers.
 
 The full walkthrough, including Docker, the Celery worker, the admin app and troubleshooting, is in **[docs/setup.md](docs/setup.md)**.
 
@@ -68,7 +68,7 @@ The full walkthrough, including Docker, the Celery worker, the admin app and tro
 ## Project layout
 
 ```
-beewise/
+fincue/
 ├── backend/          # FastAPI API, Celery workers, Alembic migrations
 ├── frontend/         # Next.js consumer app (port 3000)
 ├── admin-frontend/   # Next.js admin dashboard (port 3001)
@@ -125,7 +125,7 @@ What is still missing is listed under [Not implemented yet](#not-implemented-yet
 
 ## Configuration and API keys
 
-BeeWise does not ship with any API keys. You bring your own: copy the example file and fill in your values. `backend/.env` is gitignored, so your keys stay on your machine.
+FinCue does not ship with any API keys. You bring your own: copy the example file and fill in your values. `backend/.env` is gitignored, so your keys stay on your machine.
 
 ```bash
 cd backend
@@ -157,10 +157,10 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 ## License
 
-BeeLedger is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use, modify, and share it for free for any noncommercial purpose, such as personal use, research, or evaluation.
+FinCue is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use, modify, and share it for free for any noncommercial purpose, such as personal use, research, or evaluation.
 
 Commercial use is not covered by that license and requires a separate paid license. To get one, email fincueai@gmail.com.
 
 ## Support
 
-For issues or questions, contact: support@beewise.app
+For issues or questions, contact: fincueai@gmail.com

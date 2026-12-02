@@ -1,6 +1,6 @@
 # Testing Guide
 
-Manual testing scenarios for BeeWise MVP.
+Manual testing scenarios for FinCue MVP.
 
 ## Prerequisites
 

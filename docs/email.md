@@ -1,6 +1,6 @@
 # Email setup
 
-BeeWise sends email for collaborator invitations. Email is optional: if SMTP is not configured, invitations are still created and appear under "Pending Invitations", they just are not emailed.
+FinCue sends email for collaborator invitations. Email is optional: if SMTP is not configured, invitations are still created and appear under "Pending Invitations", they just are not emailed.
 
 Any SMTP provider works. This page covers the two most common choices.
 
@@ -25,7 +25,7 @@ All settings go in `backend/.env`. Only the first three are required.
 | `SMTP_PASSWORD` | none | Gmail App Password, or SendGrid API key |
 | `SMTP_PORT` | `587` | |
 | `SMTP_FROM_EMAIL` | `SMTP_USERNAME` | The address recipients see |
-| `SMTP_FROM_NAME` | `BeeWise` | |
+| `SMTP_FROM_NAME` | `FinCue` | |
 | `SMTP_USE_TLS` | `true` | |
 | `FRONTEND_URL` | `http://localhost:3000` | Used to build the invitation link |
 
@@ -43,7 +43,7 @@ Google only issues App Passwords to accounts with 2-Step Verification.
 ### 2. Generate an App Password
 
 1. Go to https://myaccount.google.com/apppasswords.
-2. Create a password named `BeeWise`.
+2. Create a password named `FinCue`.
 3. Copy the 16-character password straight away. Google does not show it again.
 
 ### 3. Configure
@@ -54,7 +54,7 @@ SMTP_PORT=587
 SMTP_USERNAME=your_email@gmail.com
 SMTP_PASSWORD=abcdefghijklmnop        # the App Password, not your Google password
 SMTP_FROM_EMAIL=your_email@gmail.com
-SMTP_FROM_NAME=BeeWise
+SMTP_FROM_NAME=FinCue
 SMTP_USE_TLS=true
 FRONTEND_URL=http://localhost:3000
 ```
@@ -99,7 +99,7 @@ SMTP_PORT=587
 SMTP_USERNAME=apikey                  # exactly this word, not your email
 SMTP_PASSWORD=SG.your_api_key_here
 SMTP_FROM_EMAIL=you@example.com       # the sender you verified
-SMTP_FROM_NAME=BeeWise
+SMTP_FROM_NAME=FinCue
 SMTP_USE_TLS=true
 FRONTEND_URL=http://localhost:3000
 ```

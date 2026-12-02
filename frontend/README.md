@@ -1,6 +1,6 @@
-# BeeWise Frontend
+# FinCue Frontend
 
-Next.js frontend for BeeWise personal finance application.
+Next.js frontend for FinCue personal finance application.
 
 ## Setup
 

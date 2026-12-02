@@ -156,7 +156,7 @@ export function Navigation() {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="text-2xl font-bold text-primary">
-              🐝 BeeWise
+              🐝 FinCue
             </Link>
           </div>
         </div>
@@ -183,7 +183,7 @@ export function Navigation() {
         <div className="flex items-center justify-between h-14 md:h-16">
           <div className="flex items-center md:space-x-8 min-w-0">
             <Link href="/" className="text-xl md:text-2xl font-bold text-primary shrink-0">
-              🐝 BeeWise
+              🐝 FinCue
             </Link>
             
             {/* Tier Badge */}
