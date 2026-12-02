@@ -194,10 +194,11 @@ Manual testing scenarios for BeeWise MVP.
 **Objective**: Process webhook correctly
 
 **Steps**:
-1. Trigger webhook from Plaid dashboard
-2. Or use curl:
+1. Trigger a webhook from the Plaid dashboard or the sandbox `/sandbox/item/fire_webhook` endpoint (needs a public `PLAID_WEBHOOK_URL`)
+2. Check event_log table
+3. Send an unsigned request and confirm it is refused:
    ```bash
-   curl -X POST http://localhost:8000/webhooks/plaid \
+   curl -i -X POST http://localhost:8000/webhooks/plaid \
      -H "Content-Type: application/json" \
      -d '{
        "webhook_type": "TRANSACTIONS",
@@ -205,7 +206,6 @@ Manual testing scenarios for BeeWise MVP.
        "item_id": "test_item"
      }'
    ```
-3. Check event_log table
 
 **Expected**:
 - ✅ Webhook logged in event_log
