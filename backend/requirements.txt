@@ -9,7 +9,7 @@ email-validator==2.2.0
 packaging==24.2
 plaid-python==20.0.0
 cryptography==42.0.0
-python-jose[cryptography]==3.3.0
+PyJWT==2.15.1
 python-multipart==0.0.6
 redis==5.0.1
 celery==5.3.6
