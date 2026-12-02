@@ -22,6 +22,7 @@ class User(Base):
     first_name = Column(Text, nullable=True)
     picture = Column(Text)  # Profile picture URL
     google_id = Column(Text, unique=True, nullable=True, index=True)  # Google OAuth ID
+    password_hash = Column(Text, nullable=True)  # scrypt hash; null for Google-only accounts
     google_refresh_token_enc = Column(LargeBinary, nullable=True)  # Encrypted; for Drive API
     tier = Column(Text, default='Basic', nullable=False)  # Basic, Plus, or Pro
     city = Column(Text, nullable=True)

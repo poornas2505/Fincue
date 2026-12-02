@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (install and import)
+    name: Backend (install, import and test)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,7 +36,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Check installed packages are compatible
         run: pip check
@@ -46,6 +46,9 @@ jobs:
 
       - name: Import the API and the worker
         run: python -c "import app.main, app.worker"
+
+      - name: Run tests
+        run: python -m pytest tests -q
 
   frontend:
     name: Frontend (type-check and build)
