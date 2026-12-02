@@ -1,6 +1,6 @@
 # Sign in with Google
 
-Google sign-in is optional. Without it, email sign-in still works. Once the three variables below are set, the login page shows **Continue with Google** next to **Sign In with Email**.
+Google sign-in is optional. Without it, signing in with an email and password still works. Once the three variables below are set, the **Continue with Google** button on the login page works too.
 
 If you would rather be walked through this in a small GUI that writes the values to `backend/.env` for you, use the [App Setup tool](../app_setup/README.md).
 
@@ -58,7 +58,7 @@ Restart the backend so it picks up the new values (`./stop.sh` then `./start.sh`
 2. Google redirects back to `/auth/google/callback` with an authorization code.
 3. The backend exchanges the code for the user's profile (email, name, picture and Google ID).
 4. If no account has that email, one is created. If an account with that email already exists, the Google identity is linked to it, so the same person never ends up with two accounts.
-5. The backend issues the same JWT it issues for email sign-in.
+5. The backend issues the same JWT it issues for email and password sign-in.
 
 ## Production
 

@@ -125,7 +125,7 @@ python3 scripts/generate_keys.py   # prints ENCRYPTION_KEY and JWT_SECRET to pas
 | `ZILLOW_API_KEY` | No | Property values | [Zillow on RapidAPI](https://rapidapi.com/zillow-com1/api/zillow), or `./add_zillow_key.sh YOUR_KEY` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Sign in with Google | [Google Cloud console](https://console.cloud.google.com/apis/credentials), see [docs/google-oauth.md](docs/google-oauth.md) |
 | `SMTP_*` | No | Collaborator invitation emails | Your email provider, see [docs/email.md](docs/email.md) |
-| `ADMIN_EMAILS` | No | Who can open the admin app | Your own email addresses, comma-separated |
+| `ADMIN_EMAILS` | No | Who can open the admin app. Empty means nobody | Your own email addresses, comma-separated |
 
 See `backend/.env.example` for the full list, including database and Redis URLs. Never commit a real key. If one is ever committed, rotate it, because it stays in git history.
 
