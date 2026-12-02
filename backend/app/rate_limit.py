@@ -125,10 +125,13 @@ limiter = RateLimiter(settings.redis_url)
 def client_ip(request: Request) -> str:
     """The address the connection came from.
 
-    X-Forwarded-For is deliberately ignored: any caller can set it, so trusting
-    it would let them pick a new identity for every request. If the API is put
-    behind a reverse proxy, run uvicorn with --proxy-headers and
-    --forwarded-allow-ips so this address is the real client's.
+    X-Forwarded-For is not read here: any caller can set it, so trusting it
+    would let them pick a new identity for every request. uvicorn does apply
+    the header when the connection comes from this machine (its default
+    --forwarded-allow-ips), which is how scripts/lan-https-proxy.js passes on
+    the real address; that proxy overwrites whatever the caller sent. Any other
+    reverse proxy in front of the API must overwrite the header too, and be
+    listed in --forwarded-allow-ips.
     """
     return request.client.host if request.client else "unknown"
 
@@ -145,6 +148,25 @@ def _user_or_ip(request: Request) -> str:
     return f"ip:{client_ip(request)}"
 
 
+def check_rate_limit(scope: str, identity: str, limit: int, window_seconds: int) -> None:
+    """Count one request for ``identity`` and raise 429 once it is over ``limit``.
+
+    For limits that depend on something inside the request body, such as the
+    email address being signed in to. Routes normally use ``rate_limit``.
+    """
+    if not settings.rate_limit_enabled:
+        return
+    # Hashed so the key has a fixed size and no caller-chosen characters.
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
+    count, retry_after = limiter.hit(f"ratelimit:{scope}:{digest}", window_seconds)
+    if count > limit:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please try again later.",
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )
+
+
 def rate_limit(scope: str, limit: int, window_seconds: int, per: str = "ip"):
     """Build a dependency that allows ``limit`` requests per ``window_seconds``.
 
@@ -156,17 +178,7 @@ def rate_limit(scope: str, limit: int, window_seconds: int, per: str = "ip"):
         raise ValueError("per must be 'ip' or 'user'")
 
     def dependency(request: Request) -> None:
-        if not settings.rate_limit_enabled:
-            return
         identity = _user_or_ip(request) if per == "user" else f"ip:{client_ip(request)}"
-        # Hashed so the key has a fixed size and no caller-chosen characters.
-        digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
-        count, retry_after = limiter.hit(f"ratelimit:{scope}:{digest}", window_seconds)
-        if count > limit:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many requests. Please try again later.",
-                headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
-            )
+        check_rate_limit(scope, identity, limit, window_seconds)
 
     return dependency

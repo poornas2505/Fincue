@@ -34,7 +34,12 @@ class User(Base):
     # tokens issued before it.
     token_version = Column(Integer, default=0, server_default="0", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    
+
+    @property
+    def has_password(self) -> bool:
+        """False for accounts that only sign in with Google."""
+        return bool(self.password_hash)
+
     items = relationship("Item", back_populates="user", cascade="all, delete-orphan")
     properties = relationship("Property", back_populates="user", cascade="all, delete-orphan")
     owned_collaborations = relationship("Collaborator", foreign_keys="Collaborator.owner_id", back_populates="owner")

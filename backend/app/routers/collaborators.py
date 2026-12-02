@@ -12,6 +12,7 @@ from app.schemas import (
     UpdateAccessLevelRequest, UpdateRelationshipTypeRequest,
     CollaborationInvitationResponse, AcceptInvitationRequest
 )
+from app.rate_limit import rate_limit
 from app.routers.auth import get_current_user
 from app.security import encryption
 from app.services.email_service import email_service
@@ -116,7 +117,11 @@ def list_invitations(
     return result
 
 
-@router.post("", response_model=CollaborationInvitationResponse)
+# Each invitation sends an email to an address the caller chooses.
+_invitation_rate_limit = Depends(rate_limit("invitations", 10, 3600, per="user"))
+
+
+@router.post("", response_model=CollaborationInvitationResponse, dependencies=[_invitation_rate_limit])
 def add_collaborator(
     request: CollaboratorRequest,
     current_user: User = Depends(get_current_user),

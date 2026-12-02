@@ -120,3 +120,13 @@ def _isolated_rate_limiter(monkeypatch):
     from app import rate_limit
 
     monkeypatch.setattr(rate_limit, "limiter", rate_limit.RateLimiter(redis_url=None))
+
+
+@pytest.fixture(autouse=True)
+def _cheap_password_hashing(monkeypatch):
+    """The real scrypt cost takes a fraction of a second and 128 MB per hash.
+    Tests use a small cost. Tests about the real cost set it back themselves."""
+    from app import security
+
+    monkeypatch.setattr(security, "_SCRYPT_N", 2 ** 10)
+    monkeypatch.setattr(security, "_DUMMY_PASSWORD_HASH", security.hash_password("not a real password"))
