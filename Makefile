@@ -34,12 +34,7 @@ frontend:
 	@cd frontend && npm run dev
 
 docker-up:
-	@if docker compose version >/dev/null 2>&1; then docker compose up -d; \
-	elif command -v docker-compose >/dev/null 2>&1; then docker-compose up -d; \
-	else echo "Docker Compose is not installed." >&2; exit 1; fi
+	@bash -c '. scripts/platform.sh && compose up -d && print_docker_backend_env'
 
 docker-down:
-	@if docker compose version >/dev/null 2>&1; then docker compose down; \
-	elif command -v docker-compose >/dev/null 2>&1; then docker-compose down; \
-	else echo "Docker Compose is not installed." >&2; exit 1; fi
-
+	@bash -c '. scripts/platform.sh && compose down'
