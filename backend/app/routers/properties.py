@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from app.database import get_db
-from app.models import Property, User
+from app.models import Account, Item, Property, User
 from app.routers.auth import get_current_user
 from app.services.zillow_service import zillow_service
 
@@ -65,6 +65,19 @@ class PropertyUpdate(BaseModel):
     mortgage_account_id: Optional[UUID] = None
 
 
+def _require_owned_account(db: Session, account_id: UUID, user_id: UUID) -> None:
+    """Raise 404 unless the account belongs to one of the user's items."""
+    owned = db.query(Account.id).join(Item).filter(
+        Account.id == account_id,
+        Item.user_id == user_id
+    ).first()
+    if not owned:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mortgage account not found"
+        )
+
+
 @router.get("/", response_model=List[PropertyResponse])
 async def get_properties(
     current_user: User = Depends(get_current_user),
@@ -93,6 +106,9 @@ async def create_property(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Property with this address already exists"
         )
+    
+    if property_data.mortgage_account_id is not None:
+        _require_owned_account(db, property_data.mortgage_account_id, current_user.id)
     
     # Create new property
     property = Property(
@@ -198,6 +214,7 @@ async def update_property(
     if property_data.mortgage_balance is not None:
         property.mortgage_balance = property_data.mortgage_balance
     if property_data.mortgage_account_id is not None:
+        _require_owned_account(db, property_data.mortgage_account_id, current_user.id)
         property.mortgage_account_id = property_data.mortgage_account_id
     
     db.commit()
