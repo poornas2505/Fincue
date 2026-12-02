@@ -10,6 +10,7 @@ Usage (from the backend folder):
 """
 
 import getpass
+from datetime import datetime
 import os
 import sys
 
@@ -45,6 +46,9 @@ def main() -> int:
             return 1
 
         user.password_hash = hash_password(password)
+        # Whoever runs this script controls the server and vouches for the account.
+        if user.email_verified_at is None:
+            user.email_verified_at = datetime.utcnow()
         db.commit()
         print(f"Password set for {email}.")
         return 0
