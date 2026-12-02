@@ -217,6 +217,64 @@ class EmailService:
         
         return self.send_email(to_email, subject, html_body)
 
+    def send_verification_email(self, to_email: str, verify_url: str, valid_hours: int) -> bool:
+        """Send the link that confirms a password sign-up."""
+        safe_url = html.escape(verify_url)
+        subject = "Confirm your email for BeeWise"
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h1 style="background-color: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px;">🐝 BeeWise</h1>
+            <h2>Confirm your email</h2>
+            <p>Someone signed up for BeeWise with this email address. If that was you, open the link below and enter the password you chose to finish creating your account.</p>
+            <p style="text-align: center;">
+                <a href="{safe_url}" style="display: inline-block; padding: 12px 24px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 6px;">Confirm my email</a>
+            </p>
+            <p>Or paste this address into your browser: {safe_url}</p>
+            <p>The link works once and is valid for {valid_hours} hours.</p>
+            <p style="font-size: 12px; color: #6b7280;">If you did not sign up, ignore this email. No account exists until the link is confirmed with the sign-up password.</p>
+        </body>
+        </html>
+        """
+        text_body = (
+            "Confirm your email for BeeWise\n\n"
+            "Someone signed up for BeeWise with this email address. If that was you, open "
+            "this link and enter the password you chose to finish creating your account:\n\n"
+            f"{verify_url}\n\n"
+            f"The link works once and is valid for {valid_hours} hours.\n\n"
+            "If you did not sign up, ignore this email. No account exists until the link "
+            "is confirmed with the sign-up password.\n"
+        )
+        return self.send_email(to_email, subject, html_body, text_body)
+
+    def send_already_registered_email(self, to_email: str, sign_in_url: str) -> bool:
+        """Tell the owner of an address that someone tried to sign up with it again."""
+        safe_url = html.escape(sign_in_url)
+        subject = "You already have a BeeWise account"
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h1 style="background-color: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px;">🐝 BeeWise</h1>
+            <h2>You already have an account</h2>
+            <p>Someone tried to sign up for BeeWise with this email address, which already has an account. Nothing was changed.</p>
+            <p>If that was you, <a href="{safe_url}">sign in here</a> with your password or with Google.</p>
+            <p style="font-size: 12px; color: #6b7280;">If it was not you, you can ignore this email. Your account is unaffected.</p>
+        </body>
+        </html>
+        """
+        text_body = (
+            "You already have a BeeWise account\n\n"
+            "Someone tried to sign up for BeeWise with this email address, which already "
+            "has an account. Nothing was changed.\n\n"
+            f"If that was you, sign in at {sign_in_url} with your password or with Google.\n\n"
+            "If it was not you, you can ignore this email. Your account is unaffected.\n"
+        )
+        return self.send_email(to_email, subject, html_body, text_body)
+
 
 # Create a singleton instance
 email_service = EmailService()

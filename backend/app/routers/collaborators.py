@@ -6,7 +6,7 @@ from uuid import UUID
 import logging
 
 from app.database import get_db
-from app.models import User, Collaborator, CollaborationInvitation
+from app.models import User, Collaborator, CollaborationInvitation, email_is
 from app.schemas import (
     CollaboratorRequest, CollaboratorResponse,
     UpdateAccessLevelRequest, UpdateRelationshipTypeRequest,
@@ -128,11 +128,11 @@ def add_collaborator(
     db: Session = Depends(get_db)
 ):
     """Create a collaboration invitation (collaborator will appear after accepting invitation)."""
-    if request.email == current_user.email:
+    if request.email == current_user.email.lower():
         raise HTTPException(status_code=400, detail="Cannot add yourself as a collaborator")
     
     # Check if user exists (but don't require it - they can sign up later)
-    collaborator_user = db.query(User).filter(User.email == request.email).first()
+    collaborator_user = db.query(User).filter(email_is(User.email, request.email)).first()
     
     # Check if collaboration already exists
     if collaborator_user:
@@ -148,7 +148,7 @@ def add_collaborator(
     # Check if there's already a pending invitation
     existing_invitation = db.query(CollaborationInvitation).filter(
         CollaborationInvitation.owner_id == current_user.id,
-        CollaborationInvitation.collaborator_email == request.email,
+        email_is(CollaborationInvitation.collaborator_email, request.email),
         CollaborationInvitation.is_accepted == False
     ).first()
     
@@ -261,7 +261,7 @@ def accept_invitation(
         raise HTTPException(status_code=400, detail="Either code or token must be provided")
     
     # Verify email matches
-    if invitation.collaborator_email != current_user.email:
+    if invitation.collaborator_email.lower() != current_user.email.lower():
         raise HTTPException(status_code=403, detail="This invitation is for a different email address")
     
     # Check if collaboration already exists
