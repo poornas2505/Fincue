@@ -6,7 +6,8 @@ import secrets
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError
 from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
@@ -158,6 +159,6 @@ def decode_access_token(token: str) -> Optional[UUID]:
         if user_id is None:
             return None
         return UUID(user_id)
-    except JWTError:
+    except PyJWTError:
         return None
 
