@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.database import get_db
 from app.models import User, Item
+from app.rate_limit import rate_limit
 from app.schemas import SyncRequest, SyncResponse
 from app.services.transaction_sync import transaction_sync_service
 from app.services.investment_sync import investment_sync_service
@@ -12,8 +13,11 @@ from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/sync", tags=["sync"])
 
+# Every sync calls Plaid, so each user gets a shared allowance across both routes.
+_sync_rate_limit = Depends(rate_limit("sync", 10, 60, per="user"))
 
-@router.post("/transactions", response_model=SyncResponse)
+
+@router.post("/transactions", response_model=SyncResponse, dependencies=[_sync_rate_limit])
 def sync_transactions(
     request: SyncRequest,
     current_user: User = Depends(get_current_user),
@@ -38,7 +42,7 @@ def sync_transactions(
     return result
 
 
-@router.post("/investments", response_model=SyncResponse)
+@router.post("/investments", response_model=SyncResponse, dependencies=[_sync_rate_limit])
 def sync_investments(
     request: SyncRequest,
     current_user: User = Depends(get_current_user),
