@@ -88,68 +88,9 @@ def get_current_user_info(current_user: User = Depends(get_current_user)):
     return current_user
 
 
-@router.post("/upgrade", response_model=dict)
-def upgrade_tier(
-    request: dict,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """Upgrade user tier and trigger full history sync if upgrading to Pro."""
-    from app.models import Item
-    from app.worker import sync_transactions_task
-    
-    tier = request.get('tier')
-    if not tier or tier not in ['Basic', 'Plus', 'Pro']:
-        raise HTTPException(status_code=400, detail="Tier must be Basic, Plus, or Pro")
-    
-    old_tier = current_user.tier
-    
-    # Don't allow downgrades via this endpoint (use admin panel for that)
-    tier_order = ['Basic', 'Plus', 'Pro']
-    if tier_order.index(tier) <= tier_order.index(old_tier):
-        raise HTTPException(
-            status_code=400, 
-            detail=f"Cannot downgrade from {old_tier} to {tier}. Please contact support."
-        )
-    
-    # Update tier
-    current_user.tier = tier
-    db.commit()
-    
-    sync_triggered = False
-    message = f"Successfully upgraded to {tier} tier!"
-    
-    # If upgrading to Pro, trigger full transaction history sync for all items
-    active_items = []
-    if tier == 'Pro':
-        active_items = db.query(Item).filter(
-            Item.user_id == current_user.id,
-            Item.status == 'active'
-        ).all()
-        
-        if active_items:
-            # Clear cursors to force full re-sync from beginning
-            # This ensures we get all historical transactions that were filtered for Basic/Plus users
-            for item in active_items:
-                item.cursor = None
-            
-            db.commit()
-            
-            # Trigger sync with large backfill (730 days = 2 years)
-            # This will sync all available transaction history
-            for item in active_items:
-                sync_transactions_task.delay(str(item.id), backfill_days=730)
-            
-            sync_triggered = True
-            message += " Full transaction history is being synced in the background. This may take several minutes depending on your account history."
-    
-    return {
-        'success': True,
-        'tier': tier,
-        'message': message,
-        'sync_triggered': sync_triggered,
-        'items_syncing': len(active_items) if tier == 'Pro' else 0
-    }
+# There is deliberately no self-service tier route here. Tiers map to paid
+# plans and a Pro upgrade queues a 730-day Plaid backfill, so a tier only
+# changes through the admin route (PATCH /admin/users/{user_id}/tier).
 
 
 @router.get("/google/status")

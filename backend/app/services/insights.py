@@ -246,7 +246,8 @@ class InsightsService:
                 if property.mortgage_account_id:
                     # Get balance from linked mortgage account
                     mortgage_account = db.query(Account).filter(
-                        Account.id == property.mortgage_account_id
+                        Account.id == property.mortgage_account_id,
+                        Account.item.has(user_id=user_id)
                     ).first()
                     if mortgage_account:
                         # Get the latest balance for this account
