@@ -108,9 +108,9 @@ def test_account_without_a_password_cannot_sign_in_by_email(client, db_session, 
 
 # --- C2: admin ---
 
-def test_admin_at_beewise_is_not_an_admin_by_default(client, admin_emails, register):
+def test_admin_at_fincue_is_not_an_admin_by_default(client, admin_emails, register):
     admin_emails("")
-    token = register(client, email="admin@beewise.com")
+    token = register(client, email="admin@fincue.com")
     assert client.get("/admin/users", headers=bearer(token)).status_code == 403
 
 
@@ -118,7 +118,7 @@ def test_only_emails_in_admin_emails_are_admins(client, admin_emails, register):
     admin_emails("Boss@Example.com, second@example.com")
     boss = register(client, email="boss@example.com")
     other = register(client, email="other@example.com")
-    builtin = register(client, email="admin@beewise.com")
+    builtin = register(client, email="admin@fincue.com")
 
     assert client.get("/admin/users", headers=bearer(boss)).status_code == 200
     assert client.get("/admin/users", headers=bearer(other)).status_code == 403

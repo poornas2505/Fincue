@@ -38,7 +38,7 @@ EMAIL_NOT_VERIFIED = (
 
 
 # Holds the OAuth state and PKCE verifier between /auth/google and its callback.
-OAUTH_COOKIE = "beewise_oauth"
+OAUTH_COOKIE = "fincue_oauth"
 OAUTH_COOKIE_SECONDS = 600
 
 

@@ -1,4 +1,4 @@
-"""Admin endpoints for BeeWise platform management."""
+"""Admin endpoints for FinCue platform management."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc

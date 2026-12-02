@@ -2,7 +2,7 @@
 
 ## Overview
 
-BeeWise now includes an intelligent **hybrid categorization system** that automatically categorizes your transactions using:
+FinCue now includes an intelligent **hybrid categorization system** that automatically categorizes your transactions using:
 
 1. **Rule-based categorization** (50+ common merchants) - Free, instant
 2. **AI-powered categorization** (OpenAI) - For unknown merchants, requires API key

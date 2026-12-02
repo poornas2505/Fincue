@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'BeeWise Admin - Platform Management',
-  description: 'BeeWise business admin dashboard',
+  title: 'FinCue Admin - Platform Management',
+  description: 'FinCue business admin dashboard',
 }
 
 export default function RootLayout({
@@ -20,7 +20,7 @@ export default function RootLayout({
               <div className="flex items-center justify-between h-16">
                 <div className="flex items-center space-x-8">
                   <a href="/" className="text-2xl font-bold text-primary">
-                    🐝 BeeWise Admin
+                    🐝 FinCue Admin
                   </a>
                 </div>
               </div>

@@ -4,7 +4,7 @@
 
 set -e
 
-echo "🔐 Starting BeeWise Admin Frontend..."
+echo "🔐 Starting FinCue Admin Frontend..."
 echo ""
 
 cd admin-frontend

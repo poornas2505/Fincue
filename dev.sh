@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# BeeWise Development Script
+# FinCue Development Script
 # Opens services in separate terminal tabs (macOS only)
 
 set -e
@@ -11,7 +11,7 @@ if [ "$(uname -s)" != "Darwin" ]; then
     exit 1
 fi
 
-echo "🐝 Starting BeeWise in development mode..."
+echo "🐝 Starting FinCue in development mode..."
 
 # Create logs directory
 mkdir -p logs

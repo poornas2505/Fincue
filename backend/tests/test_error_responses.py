@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.errors import log_error_reference
 
-SECRET_DETAIL = "FATAL: password authentication failed for user beewise; request_id=abc123"
+SECRET_DETAIL = "FATAL: password authentication failed for user fincue; request_id=abc123"
 
 
 def test_reference_is_logged_with_the_real_error(caplog):

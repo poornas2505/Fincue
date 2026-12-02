@@ -1,6 +1,6 @@
 # Email in production
 
-[email.md](email.md) gets a first invitation email sent. This page covers what else you need once BeeWise sends email regularly (more than a few a day) to people other than yourself. Start with the checklist, then use the numbered sections for detail.
+[email.md](email.md) gets a first invitation email sent. This page covers what else you need once FinCue sends email regularly (more than a few a day) to people other than yourself. Start with the checklist, then use the numbered sections for detail.
 
 ## Checklist
 
@@ -21,7 +21,7 @@
 - [ ] A backup provider
 - [ ] Stored email send history
 
-What BeeWise does today: sends over SMTP with HTML and plain text templates, validates addresses, and keeps working if an email fails. Rate limiting, queued sending, retries and monitoring are not built yet.
+What FinCue does today: sends over SMTP with HTML and plain text templates, validates addresses, and keeps working if an email fails. Rate limiting, queued sending, retries and monitoring are not built yet.
 
 ---
 

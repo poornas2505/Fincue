@@ -1,7 +1,7 @@
 .PHONY: help setup backend frontend docker-up docker-down keys migrate
 
 help:
-	@echo "BeeWise Development Commands"
+	@echo "FinCue Development Commands"
 	@echo ""
 	@echo "  make setup        - Initial setup (install deps, create DB)"
 	@echo "  make keys         - Generate encryption and JWT keys"
@@ -12,9 +12,9 @@ help:
 	@echo "  make docker-down  - Stop Docker services"
 
 setup:
-	@echo "Setting up BeeWise..."
+	@echo "Setting up FinCue..."
 	@echo "Creating database..."
-	createdb beewise || echo "Database may already exist"
+	createdb fincue || echo "Database may already exist"
 	@echo "Installing backend dependencies..."
 	cd backend && pip install -r requirements.txt
 	@echo "Installing frontend dependencies..."
