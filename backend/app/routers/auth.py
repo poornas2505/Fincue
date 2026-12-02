@@ -8,50 +8,53 @@ from uuid import UUID
 from app.config import settings
 from app.database import get_db
 from app.models import User
-from app.schemas import UserCreate, UserResponse, TokenResponse, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
-from app.security import create_access_token, decode_access_token
+from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
+from app.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.services.google_oauth import google_oauth_service
 from app.services.location_service import location_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserResponse)
+def _token_response(user: User) -> dict:
+    """The one place password sign-in and sign-up build their token response."""
+    return {
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer"
+    }
+
+
+@router.post("/register", response_model=TokenResponse)
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Register a new user."""
+    """Create an account with an email and password, and sign it in."""
     existing = db.query(User).filter(User.email == user_data.email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    
+
     user = User(
         email=user_data.email,
-        name=user_data.name
+        name=user_data.name,
+        password_hash=hash_password(user_data.password),
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-    
-    return user
+
+    return _token_response(user)
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Login (simplified for MVP - just get/create user by email)."""
-    user = db.query(User).filter(User.email == user_data.email).first()
-    
-    if not user:
-        # Create user on first login
-        user = User(email=user_data.email, name=user_data.name)
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    
-    token = create_access_token(user.id)
-    
-    return {
-        "access_token": token,
-        "token_type": "bearer"
-    }
+def login(credentials: UserLogin, db: Session = Depends(get_db)):
+    """Sign in with an email and password. Never creates an account."""
+    user = db.query(User).filter(User.email == credentials.email).first()
+
+    # Always run the hash check, and give one answer for every failure, so the
+    # response does not reveal whether the email has an account.
+    password_ok = verify_password(credentials.password, user.password_hash if user else None)
+    if not user or not password_ok:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    return _token_response(user)
 
 
 def get_current_user(

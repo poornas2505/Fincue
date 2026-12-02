@@ -11,6 +11,9 @@ interface LoginPromptProps {
 export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const isSignup = mode === 'signup'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const displayError = error || authError || null
@@ -21,7 +24,11 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
     setError(null)
 
     try {
-      await api.login(email, name || email.split('@')[0])
+      if (isSignup) {
+        await api.register(email, password, name || email.split('@')[0])
+      } else {
+        await api.login(email, password)
+      }
       onLoginSuccess()
     } catch (err: any) {
       setError(err.message || 'Login failed')
@@ -59,7 +66,7 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
             🐝 Welcome to BeeWise
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
-            Sign in to manage your finances
+            {isSignup ? 'Create an account to manage your finances' : 'Sign in to manage your finances'}
           </p>
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
@@ -80,19 +87,39 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
               />
             </div>
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                Name (optional)
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+                Password
               </label>
               <input
-                id="name"
-                name="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                id="password"
+                name="password"
+                type="password"
+                required
+                minLength={isSignup ? 8 : undefined}
+                maxLength={128}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm"
-                placeholder="Your Name"
+                placeholder={isSignup ? 'At least 8 characters' : 'Your password'}
               />
             </div>
+            {isSignup && (
+              <div>
+                <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+                  Name (optional)
+                </label>
+                <input
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm"
+                  placeholder="Your Name"
+                />
+              </div>
+            )}
           </div>
 
           {displayError && (
@@ -107,9 +134,25 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
               disabled={loading}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading
+                ? (isSignup ? 'Creating account...' : 'Signing in...')
+                : (isSignup ? 'Create Account' : 'Sign In')}
             </button>
           </div>
+
+          <p className="text-sm text-center text-gray-600">
+            {isSignup ? 'Already have an account?' : 'New to BeeWise?'}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(isSignup ? 'signin' : 'signup')
+                setError(null)
+              }}
+              className="font-medium text-primary hover:underline"
+            >
+              {isSignup ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
@@ -140,10 +183,6 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
             </button>
           </div>
 
-          <div className="text-xs text-gray-500 text-center">
-            <p>This is a demo MVP - no password required!</p>
-            <p>Your account will be created automatically on first sign-in.</p>
-          </div>
         </form>
       </div>
     </div>
