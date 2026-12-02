@@ -4,14 +4,18 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 from uuid import UUID
+import logging
 
 from app.config import settings
+from app.errors import log_error_reference
 from app.database import get_db
 from app.models import User
 from app.schemas import UserCreate, UserResponse, TokenResponse, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
 from app.security import create_access_token, decode_access_token
 from app.services.google_oauth import google_oauth_service
 from app.services.location_service import location_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -164,10 +168,15 @@ async def google_login():
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
+        reference = log_error_reference(logger, "Building the Google sign-in URL failed", e)
         raise HTTPException(
             status_code=503,
-            detail=f"Google OAuth error: {str(e)}. Check backend/.env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI) and that the redirect URI matches Google Cloud Console.",
-        )
+            detail=(
+                "Google sign-in is not available. Check backend/.env (GOOGLE_CLIENT_ID, "
+                "GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI) and that the redirect URI matches "
+                f"Google Cloud Console. Reference: {reference}"
+            ),
+        ) from e
 
 
 @router.get("/google/callback")

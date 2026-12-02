@@ -32,13 +32,14 @@ class AdminApiClient {
   setToken(token: string) {
     this.token = token
     if (typeof window !== 'undefined') {
-      localStorage.setItem('auth_token', token)
+      // sessionStorage: the admin token is dropped when the tab or browser closes
+      sessionStorage.setItem('auth_token', token)
     }
   }
 
   getToken(): string | null {
     if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem('auth_token')
+      this.token = sessionStorage.getItem('auth_token')
     }
     return this.token
   }
@@ -46,7 +47,7 @@ class AdminApiClient {
   clearToken() {
     this.token = null
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('auth_token')
+      sessionStorage.removeItem('auth_token')
     }
   }
 

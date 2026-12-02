@@ -1,5 +1,6 @@
 """Property management API endpoints."""
 from datetime import datetime
+import logging
 from typing import List, Optional
 from uuid import UUID
 
@@ -8,9 +9,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from app.database import get_db
+from app.errors import log_error_reference
 from app.models import Property, User
 from app.routers.auth import get_current_user
 from app.services.zillow_service import zillow_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/properties", tags=["properties"])
 
@@ -140,8 +144,11 @@ async def create_property(
             db.refresh(property)
             
     except Exception as e:
-        # Property created but Zillow data fetch failed
-        pass
+        # Property created but Zillow data fetch or save failed. Roll back so
+        # the session is usable and the saved property can still be returned.
+        log_error_reference(logger, "Zillow lookup for a new property failed", e)
+        db.rollback()
+        db.refresh(property)
     
     return property
 
@@ -283,11 +290,14 @@ async def refresh_property(
                 detail="Failed to fetch data from Zillow"
             )
             
+    except HTTPException:
+        raise
     except Exception as e:
+        reference = log_error_reference(logger, "Refreshing a property failed", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error refreshing property: {str(e)}"
-        )
+            detail=f"Error refreshing property. Reference: {reference}"
+        ) from e
 
 
 @router.post("/refresh-all")
@@ -299,7 +309,8 @@ async def refresh_all_properties(
         result = await zillow_service.update_user_properties(str(current_user.id))
         return result
     except Exception as e:
+        reference = log_error_reference(logger, "Refreshing all properties failed", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error refreshing properties: {str(e)}"
-        )
+            detail=f"Error refreshing properties. Reference: {reference}"
+        ) from e
