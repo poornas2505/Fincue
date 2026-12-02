@@ -1177,6 +1177,14 @@ def get_subscriptions(
     return insights_service.get_subscriptions(db, current_user.id, min_months)
 
 
+def _user_trip_transactions(db: Session, trip_id: UUID, user_id: UUID) -> List[Transaction]:
+    """Transactions linked to a trip that belong to the given user's accounts."""
+    return db.query(Transaction).join(Account).join(Item).filter(
+        Transaction.trip_id == trip_id,
+        Item.user_id == user_id
+    ).all()
+
+
 @router.get("/trips/potential", response_model=List[PotentialTripResponse])
 def detect_potential_trips(
     current_user: User = Depends(get_current_user),
@@ -1219,7 +1227,7 @@ def get_trips_after_date(
     
     result = []
     for trip in trips:
-        transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+        transactions = _user_trip_transactions(db, trip.id, current_user.id)
         total_amount = sum(abs(float(t.amount)) for t in transactions)
         
         result.append({
@@ -1252,16 +1260,19 @@ def confirm_trip(
     
     # If adding to existing trip, only need transaction_ids
     if existing_trip_id:
-        trip = trip_detection_service.confirm_trip(
-            db,
-            current_user.id,
-            '',  # location not needed
-            date.today(),  # dates not needed
-            date.today(),  # dates not needed
-            request.transaction_ids,
-            None,  # name not needed
-            existing_trip_id
-        )
+        try:
+            trip = trip_detection_service.confirm_trip(
+                db,
+                current_user.id,
+                '',  # location not needed
+                date.today(),  # dates not needed
+                date.today(),  # dates not needed
+                request.transaction_ids,
+                None,  # name not needed
+                existing_trip_id
+            )
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Trip not found")
     else:
         # Creating new trip, need all fields
         if not request.location or not request.start_date or not request.end_date:
@@ -1282,7 +1293,7 @@ def confirm_trip(
         )
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1340,7 +1351,7 @@ def update_trip(
         raise HTTPException(status_code=404, detail=str(e))
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1377,7 +1388,7 @@ def relink_trip_transactions(
         raise HTTPException(status_code=404, detail=str(e))
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1453,7 +1464,7 @@ def delete_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
     
     # Get all transactions linked to this trip
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip_uuid).all()
+    transactions = _user_trip_transactions(db, trip_uuid, current_user.id)
     
     # Unlink all transactions
     for txn in transactions:
