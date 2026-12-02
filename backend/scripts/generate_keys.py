@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate encryption and JWT keys for BeeWise."""
+"""Generate encryption and JWT keys for FinCue."""
 
 from cryptography.fernet import Fernet
 import secrets
 
-print("=== BeeWise Security Keys Generator ===\n")
+print("=== FinCue Security Keys Generator ===\n")
 
 # Generate Fernet encryption key
 encryption_key = Fernet.generate_key().decode()

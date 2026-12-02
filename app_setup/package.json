@@ -1,13 +1,13 @@
 {
   "name": "app_setup",
   "version": "1.0.0",
-  "description": "Step-by-step setup guide and .env configuration for BeeWise (e.g. Google OAuth)",
+  "description": "Step-by-step setup guide and .env configuration for FinCue (e.g. Google OAuth)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
   },
-  "keywords": ["setup", "beewise", "oauth", "env"],
+  "keywords": ["setup", "fincue", "oauth", "env"],
   "license": "SEE LICENSE IN ../LICENSE",
   "dependencies": {
     "express": "^4.18.2",

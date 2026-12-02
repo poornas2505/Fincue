@@ -1,6 +1,6 @@
 """Ask the local model for a short finance health note.
 
-The model sees totals BeeWise already calculated. It does not see individual charges.
+The model sees totals FinCue already calculated. It does not see individual charges.
 """
 import re
 from decimal import Decimal

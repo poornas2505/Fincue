@@ -125,10 +125,10 @@ export function SupportFaq() {
                 <p>
                   <strong className="text-gray-900">Email:</strong>{' '}
                   <a
-                    href="mailto:support@beewise.app"
+                    href="mailto:fincueai@gmail.com"
                     className="text-primary hover:underline font-medium"
                   >
-                    support@beewise.app
+                    fincueai@gmail.com
                   </a>
                 </p>
               </div>

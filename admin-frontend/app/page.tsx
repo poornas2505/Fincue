@@ -185,7 +185,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="card max-w-md w-full">
-          <h1 className="text-2xl font-bold mb-6 text-center">BeeWise Admin Login</h1>
+          <h1 className="text-2xl font-bold mb-6 text-center">FinCue Admin Login</h1>
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -229,7 +229,7 @@ export default function AdminPage() {
     <div className="p-8">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold mb-2">BeeWise Admin Dashboard</h1>
+          <h1 className="text-3xl font-bold mb-2">FinCue Admin Dashboard</h1>
           <p className="text-gray-600">Manage users and platform settings</p>
         </div>
         <button onClick={handleLogout} className="btn-secondary">

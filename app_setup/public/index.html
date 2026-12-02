@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BeeWise App Setup</title>
+  <title>FinCue App Setup</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="container">
     <header class="header">
-      <h1>🐝 BeeWise App Setup</h1>
+      <h1>🐝 FinCue App Setup</h1>
       <p class="subtitle">Step-by-step guidance to configure your app (e.g. Google OAuth)</p>
     </header>
 
@@ -24,7 +24,7 @@
           </li>
           <li>
             <strong>Create or select a project</strong><br>
-            Use the project dropdown at the top. Create a new project (e.g. “BeeWise”) or select an existing one.
+            Use the project dropdown at the top. Create a new project (e.g. “FinCue”) or select an existing one.
           </li>
           <li>
             <strong>Configure the OAuth consent screen</strong><br>
@@ -32,7 +32,7 @@
           </li>
           <li>
             <strong>Create OAuth credentials (or use existing)</strong><br>
-            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">APIs &amp; Services → Credentials</a>. Either use an existing <em>OAuth 2.0 Client ID</em> (Web application) or click <em>Create credentials → OAuth client ID</em>, choose <em>Web application</em>, and give it a name (e.g. “BeeWise web”).<br>
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">APIs &amp; Services → Credentials</a>. Either use an existing <em>OAuth 2.0 Client ID</em> (Web application) or click <em>Create credentials → OAuth client ID</em>, choose <em>Web application</em>, and give it a name (e.g. “FinCue web”).<br>
             Under <strong>Authorized redirect URIs</strong>, add exactly: <code>http://localhost:8000/auth/google/callback</code>. For production, also add <code>https://yourdomain.com/auth/google/callback</code>. Save.
           </li>
           <li>

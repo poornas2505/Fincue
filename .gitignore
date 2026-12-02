@@ -48,10 +48,10 @@ backend/alembic/versions/*.py
 # Development
 logs/
 .pids/
-# Optional per-machine overrides (ports, BEEWISE_SERVICES). Safe to omit.
-.beewise.env
+# Optional per-machine overrides (ports, FINCUE_SERVICES). Safe to omit.
+.fincue.env
 # User-space Postgres/Redis used when system packages and Docker are unavailable.
-.beewise-runtime/
+.fincue-runtime/
 
 # Celery Beat
 celerybeat-schedule
