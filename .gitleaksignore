@@ -1,0 +1,4 @@
+# Findings that were checked and are not secrets. One fingerprint per line.
+# Placeholder JWT_SECRET for CI and tests (must be 32+ bytes to pass the startup check).
+2d9f12c8862b06dbf97270cee90d4abf687c6463:.github/workflows/ci.yml:generic-api-key:28
+2d9f12c8862b06dbf97270cee90d4abf687c6463:backend/tests/conftest.py:generic-api-key:8
