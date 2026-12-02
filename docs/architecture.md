@@ -241,7 +241,7 @@ frontend/
 
 **Features**:
 - **Backend-agnostic**: Works with any REST backend [[memory:5380081]]
-- Token management (localStorage)
+- Token management (sessionStorage)
 - Automatic headers (Authorization, Content-Type)
 - Error handling with typed responses
 - Export URL generation
