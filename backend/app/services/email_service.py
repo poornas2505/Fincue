@@ -16,7 +16,9 @@ Current Status:
 - ✅ Error handling (graceful degradation)
 - ⚠️ Needs: Domain auth, rate limiting, queue system, monitoring
 """
+import html
 import smtplib
+from urllib.parse import quote
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional
@@ -25,6 +27,9 @@ import logging
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+# Longest sender name shown in an email. Matches the limit in app.schemas.
+MAX_DISPLAY_NAME_LENGTH = 80
 
 
 class EmailService:
@@ -74,10 +79,9 @@ class EmailService:
                 # Simple HTML to text conversion (basic)
                 import re
                 text_body = re.sub(r'<[^>]+>', '', html_body)
-                text_body = text_body.replace('&nbsp;', ' ')
-                text_body = text_body.replace('&amp;', '&')
-                text_body = text_body.replace('&lt;', '<')
-                text_body = text_body.replace('&gt;', '>')
+                # Decode entities once, after tags are stripped, so escaped
+                # user input shows as the literal characters the user typed.
+                text_body = html.unescape(text_body).replace('\xa0', ' ')
             
             # Add both text and HTML parts
             part1 = MIMEText(text_body, 'plain')
@@ -122,11 +126,22 @@ class EmailService:
         Returns:
             True if email was sent successfully, False otherwise
         """
-        owner_display_name = owner_first_name or owner_name or "a BeeWise user"
+        # Everything interpolated into the HTML body below is escaped first.
+        # Names are user-controlled, so raw interpolation would let a sender
+        # inject links or markup into an email sent from our domain.
+        owner_display_name = html.escape(
+            (owner_first_name or owner_name or "a BeeWise user")[:MAX_DISPLAY_NAME_LENGTH]
+        )
         
         access_description = "view and edit accounts" if access_level == "editor" else "view accounts"
         
-        relationship_text = f" ({relationship_type})" if relationship_type else ""
+        relationship_text = f" ({html.escape(relationship_type)})" if relationship_type else ""
+        
+        safe_code = html.escape(invitation_code or 'N/A')
+        frontend_url = html.escape(settings.frontend_url)
+        accept_url = html.escape(
+            f"{settings.frontend_url}/accept-invitation?token={quote(invitation_token or '', safe='')}"
+        )
         
         subject = f"You've been invited to collaborate on BeeWise"
         
@@ -186,12 +201,12 @@ class EmailService:
                 <p>To accept this invitation, you can either:</p>
                 <ol>
                     <li><strong>Click the link below</strong> (valid for 1 day)</li>
-                    <li><strong>Use the code:</strong> <code style="background-color: #e5e7eb; padding: 4px 8px; border-radius: 4px; font-size: 18px; font-weight: bold;">{invitation_code or 'N/A'}</code> (valid for 5 minutes)</li>
+                    <li><strong>Use the code:</strong> <code style="background-color: #e5e7eb; padding: 4px 8px; border-radius: 4px; font-size: 18px; font-weight: bold;">{safe_code}</code> (valid for 5 minutes)</li>
                 </ol>
                 <p style="text-align: center;">
-                    <a href="{settings.frontend_url}/accept-invitation?token={invitation_token or ''}" class="button">Accept Invitation</a>
+                    <a href="{accept_url}" class="button">Accept Invitation</a>
                 </p>
-                <p>If you don't have a BeeWise account yet, you can <a href="{settings.frontend_url}">sign up here</a> first, then accept the invitation.</p>
+                <p>If you don't have a BeeWise account yet, you can <a href="{frontend_url}">sign up here</a> first, then accept the invitation.</p>
                 <div class="footer">
                     <p>This is an automated email from BeeWise. If you didn't expect this invitation, you can safely ignore this email.</p>
                 </div>
