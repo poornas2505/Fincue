@@ -58,13 +58,13 @@ class Actor:
 
 
 @pytest.fixture()
-def owner(db):
-    return Actor(db, "owner")
+def owner(db_session):
+    return Actor(db_session, "owner")
 
 
 @pytest.fixture()
-def attacker(db):
-    return Actor(db, "attacker")
+def attacker(db_session):
+    return Actor(db_session, "attacker")
 
 
 def trip_id_of(db, txn_id):
@@ -85,7 +85,7 @@ def new_trip_body(txn_ids, start="2031-03-01", end="2031-03-05", name="Trip"):
 # --- Trips: isolation -------------------------------------------------------
 
 
-def test_new_trip_cannot_link_another_users_transaction(client, db, owner, attacker):
+def test_new_trip_cannot_link_another_users_transaction(client, db_session, owner, attacker):
     victim_txn = owner.add_txn(432.10, datetime(2020, 6, 1, 12))
 
     response = client.post(
@@ -96,11 +96,11 @@ def test_new_trip_cannot_link_another_users_transaction(client, db, owner, attac
     body = response.json()
     assert body["transaction_count"] == 0
     assert body["total_amount"] == 0
-    assert trip_id_of(db, victim_txn) is None
+    assert trip_id_of(db_session, victim_txn) is None
 
 
 def test_existing_trip_cannot_link_another_users_transaction(
-    client, db, owner, attacker
+    client, db_session, owner, attacker
 ):
     victim_txn = owner.add_txn(77.00, datetime(2020, 6, 1, 12))
     own_txn = attacker.add_txn(10.00, datetime(2031, 3, 2, 12))
@@ -118,10 +118,10 @@ def test_existing_trip_cannot_link_another_users_transaction(
     assert response.status_code == 200
     assert response.json()["transaction_count"] == 1
     assert response.json()["total_amount"] == 10.00
-    assert trip_id_of(db, victim_txn) is None
+    assert trip_id_of(db_session, victim_txn) is None
 
 
-def test_cannot_steal_transaction_from_another_users_trip(client, db, owner, attacker):
+def test_cannot_steal_transaction_from_another_users_trip(client, db_session, owner, attacker):
     victim_txn = owner.add_txn(250.00, datetime(2031, 4, 2, 12))
     owner_trip = client.post(
         "/trips/confirm",
@@ -133,10 +133,10 @@ def test_cannot_steal_transaction_from_another_users_trip(client, db, owner, att
         "/trips/confirm", json=new_trip_body([victim_txn]), headers=attacker.headers
     )
 
-    assert str(trip_id_of(db, victim_txn)) == owner_trip["id"]
+    assert str(trip_id_of(db_session, victim_txn)) == owner_trip["id"]
 
 
-def test_another_users_trip_is_not_reachable(client, db, owner, attacker):
+def test_another_users_trip_is_not_reachable(client, db_session, owner, attacker):
     victim_txn = owner.add_txn(90.00, datetime(2031, 5, 2, 12))
     own_txn = attacker.add_txn(5.00, datetime(2020, 1, 1, 12))
     owner_trip = client.post(
@@ -169,11 +169,11 @@ def test_another_users_trip_is_not_reachable(client, db, owner, attacker):
         == 404
     )
 
-    assert str(trip_id_of(db, victim_txn)) == owner_trip["id"]
-    assert trip_id_of(db, own_txn) is None
+    assert str(trip_id_of(db_session, victim_txn)) == owner_trip["id"]
+    assert trip_id_of(db_session, own_txn) is None
 
 
-def test_previously_cross_linked_row_is_not_reported(client, db, owner, attacker):
+def test_previously_cross_linked_row_is_not_reported(client, db_session, owner, attacker):
     """Rows cross-linked before the fix must not leak amounts through totals."""
     victim_txn = owner.add_txn(999.99, datetime(2020, 6, 1, 12))
     own_txn = attacker.add_txn(20.00, datetime(2031, 6, 2, 12))
@@ -182,8 +182,8 @@ def test_previously_cross_linked_row_is_not_reported(client, db, owner, attacker
         json=new_trip_body([own_txn], "2031-06-01", "2031-06-05"),
         headers=attacker.headers,
     ).json()
-    db.get(Transaction, victim_txn).trip_id = uuid.UUID(trip["id"])
-    db.commit()
+    db_session.get(Transaction, victim_txn).trip_id = uuid.UUID(trip["id"])
+    db_session.commit()
 
     listed = client.get("/trips", headers=attacker.headers).json()
     after = client.get(
@@ -204,13 +204,13 @@ def test_previously_cross_linked_row_is_not_reported(client, db, owner, attacker
     deleted = client.delete(f"/trips/{trip['id']}", headers=attacker.headers)
     assert deleted.status_code == 200
     assert deleted.json()["unlinked_transactions"] == 1
-    assert trip_id_of(db, victim_txn) is None
+    assert trip_id_of(db_session, victim_txn) is None
 
 
 # --- Trips: the owner's own flow still works --------------------------------
 
 
-def test_owner_trip_flow_end_to_end(client, db, owner):
+def test_owner_trip_flow_end_to_end(client, db_session, owner):
     flight = owner.add_txn(300.00, datetime(2031, 7, 1, 9), is_online=True)
     in_store = owner.add_txn(40.00, datetime(2031, 7, 3, 12), category="Shops")
     late = owner.add_txn(15.00, datetime(2031, 7, 8, 12), category="Shops")
@@ -226,7 +226,7 @@ def test_owner_trip_flow_end_to_end(client, db, owner):
     trip = created.json()
     assert trip["transaction_count"] == 2
     assert trip["total_amount"] == 340.00
-    assert trip_id_of(db, late) is None
+    assert trip_id_of(db_session, late) is None
     trip_url = f"/trips/{trip['id']}"
 
     # Add a transaction to the existing trip.
@@ -255,13 +255,13 @@ def test_owner_trip_flow_end_to_end(client, db, owner):
     )
     assert updated.status_code == 200
     assert updated.json()["name"] == "Summer (long)"
-    assert str(trip_id_of(db, late)) == trip["id"]
+    assert str(trip_id_of(db_session, late)) == trip["id"]
 
     # Remove one transaction.
     removed = client.delete(f"{trip_url}/transactions/{in_store}", headers=owner.headers)
     assert removed.status_code == 200
-    assert trip_id_of(db, in_store) is None
-    assert str(trip_id_of(db, flight)) == trip["id"]
+    assert trip_id_of(db_session, in_store) is None
+    assert str(trip_id_of(db_session, flight)) == trip["id"]
 
     # Relink rebuilds the trip from its date range: in-range spending comes
     # back, the out-of-range transaction that was added by hand drops off.
@@ -271,8 +271,8 @@ def test_owner_trip_flow_end_to_end(client, db, owner):
     assert relinked.json()["transaction_count"] == 3
     assert relinked.json()["total_amount"] == 355.00
     for txn_id in (flight, in_store, late):
-        assert str(trip_id_of(db, txn_id)) == trip["id"]
-    assert trip_id_of(db, extra) is None
+        assert str(trip_id_of(db_session, txn_id)) == trip["id"]
+    assert trip_id_of(db_session, extra) is None
 
     # Relinking again gives the same result.
     again = client.post(f"{trip_url}/relink", headers=owner.headers).json()
@@ -283,9 +283,9 @@ def test_owner_trip_flow_end_to_end(client, db, owner):
     deleted = client.delete(trip_url, headers=owner.headers)
     assert deleted.status_code == 200
     for txn_id in (flight, in_store, late, extra):
-        assert trip_id_of(db, txn_id) is None
-    db.expire_all()
-    assert db.get(Trip, uuid.UUID(trip["id"])) is None
+        assert trip_id_of(db_session, txn_id) is None
+    db_session.expire_all()
+    assert db_session.get(Trip, uuid.UUID(trip["id"])) is None
 
 
 # --- Properties: mortgage account -------------------------------------------
@@ -299,18 +299,18 @@ def property_body(account_id=None):
 
 
 def test_create_property_rejects_another_users_mortgage_account(
-    client, db, owner, attacker
+    client, db_session, owner, attacker
 ):
     body = property_body(owner.account.id)
 
     response = client.post("/properties/", json=body, headers=attacker.headers)
 
     assert response.status_code == 404
-    assert db.query(Property).filter(Property.address == body["address"]).count() == 0
+    assert db_session.query(Property).filter(Property.address == body["address"]).count() == 0
 
 
 def test_update_property_rejects_another_users_mortgage_account(
-    client, db, owner, attacker
+    client, db_session, owner, attacker
 ):
     created = client.post(
         "/properties/", json=property_body(), headers=attacker.headers
@@ -323,11 +323,11 @@ def test_update_property_rejects_another_users_mortgage_account(
     )
 
     assert response.status_code == 404
-    db.expire_all()
-    assert db.get(Property, uuid.UUID(created["id"])).mortgage_account_id is None
+    db_session.expire_all()
+    assert db_session.get(Property, uuid.UUID(created["id"])).mortgage_account_id is None
 
 
-def test_own_mortgage_account_can_be_linked(client, db, owner):
+def test_own_mortgage_account_can_be_linked(client, db_session, owner):
     created = client.post(
         "/properties/", json=property_body(owner.account.id), headers=owner.headers
     )
@@ -344,11 +344,11 @@ def test_own_mortgage_account_can_be_linked(client, db, owner):
     assert updated.json()["mortgage_account_id"] == str(owner.account.id)
 
 
-def test_equity_ignores_a_mortgage_account_the_user_does_not_own(db, owner, attacker):
+def test_equity_ignores_a_mortgage_account_the_user_does_not_own(db_session, owner, attacker):
     """A property row that already points at a foreign account must not read it."""
-    db.add(Balance(account_pk=owner.account.id, current=Decimal("-250000.00")))
+    db_session.add(Balance(account_pk=owner.account.id, current=Decimal("-250000.00")))
     for actor in (owner, attacker):
-        db.add(
+        db_session.add(
             Property(
                 user_id=actor.user.id,
                 address=f"{uuid.uuid4().hex[:8]} Test St",
@@ -356,10 +356,10 @@ def test_equity_ignores_a_mortgage_account_the_user_does_not_own(db, owner, atta
                 mortgage_account_id=owner.account.id,
             )
         )
-    db.commit()
+    db_session.commit()
 
-    owner_equity = insights_service.calculate_property_equity(db, owner.user.id)
-    attacker_equity = insights_service.calculate_property_equity(db, attacker.user.id)
+    owner_equity = insights_service.calculate_property_equity(db_session, owner.user.id)
+    attacker_equity = insights_service.calculate_property_equity(db_session, attacker.user.id)
 
     assert owner_equity["total_mortgage_balance"] == 250000.00
     assert owner_equity["total_equity"] == 350000.00
