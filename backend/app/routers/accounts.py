@@ -38,6 +38,7 @@ from app.services.account_replacement import (
     review_states_for,
 )
 from app.routers.auth import get_current_user
+from app.routers.admin import require_admin
 
 logger = logging.getLogger(__name__)
 
@@ -910,7 +911,9 @@ def force_sync_prices(
 
 
 @router.get("/investments/background-sync-status")
-def get_background_sync_status():
+def get_background_sync_status(
+    current_user: User = Depends(get_current_user)
+):
     """Get overall background sync service status."""
     return background_sync_service.get_sync_status()
 
@@ -941,14 +944,18 @@ def execute_dynamic_sync(
 
 
 @router.get("/investments/all-users-sync-status")
-def get_all_users_sync_status():
+def get_all_users_sync_status(
+    current_user: User = Depends(require_admin)
+):
     """Get sync status for all users (admin endpoint)."""
     return dynamic_sync_service.get_all_users_sync_status()
 
 
 @router.get("/investments/live-worker-status")
-def get_live_worker_status():
-    """Get live price worker status."""
+def get_live_worker_status(
+    current_user: User = Depends(require_admin)
+):
+    """Get live price worker status for every user (admin endpoint)."""
     return live_price_worker.get_worker_status()
 
 
@@ -961,7 +968,9 @@ def get_live_worker_user_status(
 
 
 @router.post("/investments/start-live-worker")
-def start_live_worker():
+def start_live_worker(
+    current_user: User = Depends(require_admin)
+):
     """Start the live price worker (admin endpoint)."""
     import asyncio
     asyncio.create_task(live_price_worker.start_worker())
@@ -969,7 +978,9 @@ def start_live_worker():
 
 
 @router.post("/investments/stop-live-worker")
-def stop_live_worker():
+def stop_live_worker(
+    current_user: User = Depends(require_admin)
+):
     """Stop the live price worker (admin endpoint)."""
     asyncio.create_task(live_price_worker.stop_worker())
     return {"message": "Live price worker stopped", "status": "stopped"}
