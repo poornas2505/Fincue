@@ -714,7 +714,7 @@ Please report security issues privately to the maintainers instead of opening a 
 
 ### Python Packages:
 - `cryptography`: Encryption (Fernet, PBKDF2)
-- `python-jose`: JWT handling
+- `PyJWT`: JWT handling
 - `pydantic`: Input validation
 - `sqlalchemy`: ORM (SQL injection prevention)
 

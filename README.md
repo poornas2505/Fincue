@@ -11,7 +11,7 @@ BeeWise is an MVP personal finance platform that:
 
 ## Quick start
 
-You need Python 3.11+, Node.js 18+, PostgreSQL 14+, Redis, and a free [Plaid](https://dashboard.plaid.com/signup) sandbox account.
+You need Python 3.11+, Node.js 20.9+, PostgreSQL 14+, Redis, and a free [Plaid](https://dashboard.plaid.com/signup) sandbox account.
 
 ```bash
 # Backend
@@ -65,7 +65,7 @@ beewise/
 ```
 
 - **Backend**: FastAPI, PostgreSQL with SQLAlchemy, the official Plaid Python SDK, and Celery with Redis and Celery Beat for periodic sync
-- **Frontends**: Next.js 14 (App Router), TypeScript, Tailwind CSS, react-plaid-link
+- **Frontends**: Next.js 16 (App Router), TypeScript, Tailwind CSS, react-plaid-link
 - **API docs**: with the backend running, Swagger UI is at http://localhost:8000/docs and ReDoc at http://localhost:8000/redoc
 
 ## Features
