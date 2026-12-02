@@ -34,8 +34,12 @@ User → Google OAuth → JWT Token → Backend API
 **Implementation**:
 - **OAuth Provider**: Google OAuth 2.0
 - **Token Type**: JWT (HS256 algorithm)
-- **Token Storage**: Client-side (localStorage)
-- **Token Expiry**: 7 days (configurable)
+- **Token Storage**: Client-side (`sessionStorage` in the main app, `localStorage` in the admin app)
+- **Access token expiry**: 30 minutes (`ACCESS_TOKEN_MINUTES`). Carries `iss`, `aud`, `iat` and the user's `token_version`.
+- **Refresh token**: random, stored only as a SHA-256 hash, replaced on every use. The session ends 7 days after sign-in (`REFRESH_TOKEN_DAYS`). Replaying a used refresh token ends that session.
+- **Sign-out**: `POST /auth/logout` bumps `users.token_version` and revokes refresh tokens, so tokens stop working on the server, not only in the browser.
+- **Inactive users**: rejected on every request, on sign-in and on refresh.
+- **Google sign-in**: uses a `state` value and PKCE held in a 10 minute HttpOnly cookie, requires `email_verified`, matches returning users by Google account id, and returns a 60 second single-use code that the frontend exchanges by POST. No token is ever placed in a URL.
 - **Token Secret**: `JWT_SECRET` (environment variable)
 
 **Security Features**:
@@ -204,7 +208,7 @@ accounts = db.query(Account).join(Item).filter(
 
 **Secrets**:
 - `ENCRYPTION_KEY`: Master encryption key (32-byte Fernet key)
-- `JWT_SECRET`: JWT signing secret (32-byte random string)
+- `JWT_SECRET`: JWT signing secret (32-byte random string; the backend refuses to start with fewer than 32 bytes)
 - `PLAID_CLIENT_ID`: Plaid API client ID
 - `PLAID_SECRET`: Plaid API secret key
 - `DATABASE_URL`: PostgreSQL connection string

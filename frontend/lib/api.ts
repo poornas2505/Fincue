@@ -28,36 +28,139 @@ export function getApiUrl(): string {
   }
 }
 
+const TOKEN_KEY = 'auth_token'
+const REFRESH_KEY = 'auth_refresh_token'
+// Renew the access token this long before it expires, so code that reads the
+// token directly never sends a stale one.
+const REFRESH_EARLY_MS = 2 * 60 * 1000
+// Endpoints whose 401 means "wrong credentials", not "access token expired".
+const NO_REFRESH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/google/exchange']
+
+export interface AuthTokens {
+  access_token: string
+  refresh_token?: string | null
+  expires_in?: number | null
+}
+
+/** Expiry time of a JWT in milliseconds, or null if it cannot be read. */
+function tokenExpiryMs(token: string): number | null {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const exp = JSON.parse(atob(payload)).exp
+    return typeof exp === 'number' ? exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
 class ApiClient {
   private token: string | null = null
+  private refreshInFlight: Promise<boolean> | null = null
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null
+  private codeExchanges = new Map<string, Promise<AuthTokens>>()
 
-  setToken(token: string) {
-    this.token = token
+  /** Store the access token and, when given, the refresh token of a sign-in. */
+  setSession(tokens: AuthTokens) {
+    this.token = tokens.access_token
     if (typeof window !== 'undefined') {
-      // sessionStorage: token is cleared when tab/browser is closed (sign out on app close)
-      sessionStorage.setItem('auth_token', token)
+      // sessionStorage: tokens are cleared when tab/browser is closed (sign out on app close)
+      sessionStorage.setItem(TOKEN_KEY, tokens.access_token)
+      if (tokens.refresh_token) {
+        sessionStorage.setItem(REFRESH_KEY, tokens.refresh_token)
+      }
+      this.scheduleRefresh()
       window.dispatchEvent(new Event('auth-changed'))
     }
+  }
+
+  setToken(token: string) {
+    this.setSession({ access_token: token })
   }
 
   getToken(): string | null {
     if (!this.token && typeof window !== 'undefined') {
-      this.token = sessionStorage.getItem('auth_token')
+      this.token = sessionStorage.getItem(TOKEN_KEY)
+      if (this.token) {
+        // First read after a page load: start keeping the token fresh.
+        this.scheduleRefresh()
+      }
     }
     return this.token
   }
 
+  private getRefreshToken(): string | null {
+    return typeof window !== 'undefined' ? sessionStorage.getItem(REFRESH_KEY) : null
+  }
+
   clearToken() {
     this.token = null
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer)
+      this.refreshTimer = null
+    }
     if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('auth_token')
+      sessionStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(REFRESH_KEY)
       window.dispatchEvent(new Event('auth-changed'))
     }
   }
 
+  /** Renew the access token shortly before it expires. */
+  private scheduleRefresh() {
+    if (typeof window === 'undefined') return
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer)
+      this.refreshTimer = null
+    }
+    const expiresAt = this.token ? tokenExpiryMs(this.token) : null
+    if (!expiresAt || !this.getRefreshToken()) return
+    const delay = Math.max(expiresAt - Date.now() - REFRESH_EARLY_MS, 0)
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null
+      void this.refreshSession()
+    }, delay)
+  }
+
+  /**
+   * Swap the refresh token for a new pair. Returns true when a fresh access
+   * token is in place. Concurrent callers share one request, because a refresh
+   * token only works once.
+   */
+  refreshSession(): Promise<boolean> {
+    if (this.refreshInFlight) return this.refreshInFlight
+    const refreshToken = this.getRefreshToken()
+    if (!refreshToken) return Promise.resolve(false)
+
+    this.refreshInFlight = (async () => {
+      try {
+        const response = await fetch(`${getApiUrl()}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        })
+        if (response.ok) {
+          this.setSession(await response.json())
+          return true
+        }
+        if (response.status === 401) {
+          // The session is over (expired, signed out elsewhere, or revoked).
+          this.clearToken()
+        }
+        return false
+      } catch {
+        // Network problem: keep the session and let the next request try again.
+        return false
+      } finally {
+        this.refreshInFlight = null
+      }
+    })()
+    return this.refreshInFlight
+  }
+
   private async request(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    allowRefresh: boolean = true
   ): Promise<any> {
     const token = this.getToken()
     const headers: HeadersInit = {
@@ -73,6 +176,18 @@ class ApiClient {
       ...options,
       headers,
     })
+
+    if (
+      response.status === 401 &&
+      allowRefresh &&
+      !NO_REFRESH_ENDPOINTS.some((path) => endpoint.startsWith(path)) &&
+      this.getRefreshToken()
+    ) {
+      // The access token expired or was revoked. Renew it once and retry.
+      if (await this.refreshSession()) {
+        return this.request(endpoint, options, false)
+      }
+    }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}))
@@ -98,7 +213,7 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
-    this.setToken(data.access_token)
+    this.setSession(data)
     return data
   }
 
@@ -107,8 +222,47 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ email, password, name }),
     })
-    this.setToken(data.access_token)
+    this.setSession(data)
     return data
+  }
+
+  /**
+   * Finish Google sign-in: swap the single-use code from the redirect for
+   * tokens. The code works once, so repeat calls for the same code share one request.
+   */
+  exchangeGoogleCode(code: string): Promise<AuthTokens> {
+    let pending = this.codeExchanges.get(code)
+    if (!pending) {
+      pending = this.request('/auth/google/exchange', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }).then((data) => {
+        this.setSession(data)
+        return data as AuthTokens
+      })
+      this.codeExchanges.set(code, pending)
+    }
+    return pending
+  }
+
+  /**
+   * Sign out on the server, then forget the tokens here. By default every
+   * device is signed out. Pass allSessions=false to end only this session.
+   * The local tokens are cleared even if the server cannot be reached.
+   */
+  async logout(allSessions: boolean = true) {
+    try {
+      if (this.getToken()) {
+        await this.request('/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ all_sessions: allSessions, refresh_token: this.getRefreshToken() }),
+        })
+      }
+    } catch {
+      // Signing out locally must always work.
+    } finally {
+      this.clearToken()
+    }
   }
 
 
@@ -257,9 +411,31 @@ class ApiClient {
   }
 
   // Exports
-  getExportUrl(type: 'transactions' | 'holdings' | 'inv_txns'): string {
-    const token = this.getToken()
-    return `${getApiUrl()}/exports/${type}.csv${token ? `?token=${token}` : ''}`
+  /**
+   * Download a CSV export. The token goes in the Authorization header like
+   * every other request, never in the URL.
+   */
+  async downloadExport(type: 'transactions' | 'holdings' | 'inv_txns'): Promise<void> {
+    const fetchCsv = () =>
+      fetch(`${getApiUrl()}/exports/${type}.csv`, {
+        headers: { Authorization: `Bearer ${this.getToken() ?? ''}` },
+      })
+    let response = await fetchCsv()
+    if (response.status === 401 && (await this.refreshSession())) {
+      response = await fetchCsv()
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}))
+      throw new Error(error.detail || `HTTP ${response.status}`)
+    }
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${type}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
   }
 
   // Google Drive (commented out – uncomment when enabling Save to Drive)

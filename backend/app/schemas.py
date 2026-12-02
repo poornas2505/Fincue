@@ -34,6 +34,23 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    expires_in: Optional[int] = None  # seconds until the access token expires
+    refresh_token: Optional[str] = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=512)
+
+
+class LogoutRequest(BaseModel):
+    # True (the default) signs the user out on every device. False ends only the
+    # session that owns refresh_token; other devices carry on after a silent refresh.
+    all_sessions: bool = True
+    refresh_token: Optional[str] = Field(default=None, max_length=512)
+
+
+class SignInCodeExchange(BaseModel):
+    code: str = Field(min_length=1, max_length=512)
 
 
 # Link schemas

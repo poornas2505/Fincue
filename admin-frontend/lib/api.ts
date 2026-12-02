@@ -26,33 +26,83 @@ function getApiUrl(): string {
   }
 }
 
+const TOKEN_KEY = 'auth_token'
+const REFRESH_KEY = 'auth_refresh_token'
+
 class AdminApiClient {
   private token: string | null = null
+  private refreshInFlight: Promise<boolean> | null = null
+
+  setSession(tokens: { access_token: string; refresh_token?: string | null }) {
+    this.token = tokens.access_token
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(TOKEN_KEY, tokens.access_token)
+      if (tokens.refresh_token) {
+        localStorage.setItem(REFRESH_KEY, tokens.refresh_token)
+      }
+    }
+  }
 
   setToken(token: string) {
-    this.token = token
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('auth_token', token)
-    }
+    this.setSession({ access_token: token })
   }
 
   getToken(): string | null {
     if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem('auth_token')
+      this.token = localStorage.getItem(TOKEN_KEY)
     }
     return this.token
+  }
+
+  private getRefreshToken(): string | null {
+    return typeof window !== 'undefined' ? localStorage.getItem(REFRESH_KEY) : null
   }
 
   clearToken() {
     this.token = null
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('auth_token')
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(REFRESH_KEY)
     }
+  }
+
+  /**
+   * Swap the refresh token for a new pair. Concurrent callers share one
+   * request, because a refresh token only works once.
+   */
+  private refreshSession(): Promise<boolean> {
+    if (this.refreshInFlight) return this.refreshInFlight
+    const refreshToken = this.getRefreshToken()
+    if (!refreshToken) return Promise.resolve(false)
+
+    this.refreshInFlight = (async () => {
+      try {
+        const response = await fetch(`${getApiUrl()}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        })
+        if (response.ok) {
+          this.setSession(await response.json())
+          return true
+        }
+        if (response.status === 401) {
+          this.clearToken()
+        }
+        return false
+      } catch {
+        return false
+      } finally {
+        this.refreshInFlight = null
+      }
+    })()
+    return this.refreshInFlight
   }
 
   private async request(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    allowRefresh: boolean = true
   ): Promise<any> {
     const token = this.getToken()
     const headers: HeadersInit = {
@@ -69,6 +119,18 @@ class AdminApiClient {
         ...options,
         headers,
       })
+
+      if (
+        response.status === 401 &&
+        allowRefresh &&
+        !endpoint.startsWith('/auth/login') &&
+        this.getRefreshToken()
+      ) {
+        // The access token expired or was revoked. Renew it once and retry.
+        if (await this.refreshSession()) {
+          return this.request(endpoint, options, false)
+        }
+      }
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
@@ -93,8 +155,21 @@ class AdminApiClient {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
-    this.setToken(data.access_token)
+    this.setSession(data)
     return data
+  }
+
+  /** Sign out on the server (every device), then forget the tokens here. */
+  async logout() {
+    try {
+      if (this.getToken()) {
+        await this.request('/auth/logout', { method: 'POST', body: JSON.stringify({ all_sessions: true }) })
+      }
+    } catch {
+      // Signing out locally must always work.
+    } finally {
+      this.clearToken()
+    }
   }
 
   // Admin endpoints

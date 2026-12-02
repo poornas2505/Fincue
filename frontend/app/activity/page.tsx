@@ -85,7 +85,7 @@ export default function ActivityPage() {
   }
 
   const downloadCSV = () => {
-    window.open(api.getExportUrl('transactions'), '_blank')
+    api.downloadExport('transactions').catch((err) => alert(`Export failed: ${err.message}`))
   }
   
   const isTravelCategory = (category: string | null | undefined): boolean => {

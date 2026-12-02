@@ -1,12 +1,14 @@
 """Google OAuth service for authentication."""
-from typing import Dict, Any, Optional
+import base64
+import hashlib
+import secrets
+from typing import Dict, Any, Optional, Tuple
 from google.auth.transport import requests
 from google.oauth2 import id_token
 from google_auth_oauthlib.flow import Flow
 from google.auth.exceptions import GoogleAuthError
 
 from app.config import settings
-from app.database import get_db
 from app.models import User
 from app.security import encryption
 from sqlalchemy.orm import Session
@@ -20,6 +22,10 @@ GOOGLE_OAUTH_SCOPES = [
 ]
 
 
+class EmailNotVerifiedError(ValueError):
+    """Google signed the user in but has not verified their email address."""
+
+
 class GoogleOAuthService:
     """Service for handling Google OAuth authentication."""
     
@@ -28,11 +34,10 @@ class GoogleOAuthService:
         self.client_secret = settings.google_client_secret
         self.redirect_uri = settings.google_redirect_uri
         
-    def get_authorization_url(self) -> str:
-        """Get Google OAuth authorization URL."""
+    def _flow(self) -> Flow:
         if not self.client_id or not self.client_secret:
             raise ValueError("Google OAuth not configured")
-            
+
         flow = Flow.from_client_config(
             {
                 "web": {
@@ -46,34 +51,38 @@ class GoogleOAuthService:
             scopes=GOOGLE_OAUTH_SCOPES
         )
         flow.redirect_uri = self.redirect_uri
-        
+        return flow
+
+    def get_authorization_url(self) -> Tuple[str, str, str]:
+        """Build the Google consent URL.
+
+        Returns (url, state, code_verifier). The caller keeps state and
+        code_verifier in the browser's cookie and checks them in the callback:
+        state ties the callback to the browser that started the sign-in, and the
+        PKCE verifier makes a stolen authorization code useless on its own.
+        """
+        flow = self._flow()
+        state = secrets.token_urlsafe(32)
+        code_verifier = secrets.token_urlsafe(64)
+        code_challenge = base64.urlsafe_b64encode(
+            hashlib.sha256(code_verifier.encode("ascii")).digest()
+        ).decode("ascii").rstrip("=")
+
         authorization_url, _ = flow.authorization_url(
             access_type='offline',
+            state=state,
+            code_challenge=code_challenge,
+            code_challenge_method="S256",
         )
-        
-        return authorization_url
+
+        return authorization_url, state, code_verifier
     
-    async def verify_token(self, code: str) -> Dict[str, Any]:
-        """Verify Google OAuth token and get user info."""
-        if not self.client_id or not self.client_secret:
-            raise ValueError("Google OAuth not configured")
-            
-        flow = Flow.from_client_config(
-            {
-                "web": {
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                    "token_uri": "https://oauth2.googleapis.com/token",
-                    "redirect_uris": [self.redirect_uri]
-                }
-            },
-            scopes=GOOGLE_OAUTH_SCOPES
-        )
-        flow.redirect_uri = self.redirect_uri
+    async def verify_token(self, code: str, code_verifier: str) -> Dict[str, Any]:
+        """Exchange the authorization code and return the verified Google identity."""
+        flow = self._flow()
         
         # Exchange authorization code for tokens
-        flow.fetch_token(code=code)
+        flow.fetch_token(code=code, code_verifier=code_verifier)
         
         # Get user info from Google
         credentials = flow.credentials
@@ -83,6 +92,9 @@ class GoogleOAuthService:
             idinfo = id_token.verify_oauth2_token(
                 credentials.id_token, request, self.client_id
             )
+            # Only trust an address Google has confirmed belongs to this person.
+            if idinfo.get("email_verified") is not True or not idinfo.get("email") or not idinfo.get("sub"):
+                raise EmailNotVerifiedError("Google has not verified this email address")
             result = {
                 "email": idinfo.get("email"),
                 "name": idinfo.get("name"),
@@ -96,50 +108,50 @@ class GoogleOAuthService:
         except GoogleAuthError as e:
             raise ValueError(f"Invalid Google token: {str(e)}")
     
-    async def get_or_create_user(self, google_user_info: Dict[str, Any]) -> User:
-        """Get existing user or create new user from Google OAuth."""
+    def get_or_create_user(self, db: Session, google_user_info: Dict[str, Any]) -> User:
+        """Find the user for a verified Google identity, or create one.
+
+        The Google account id is the identity. Email is only used the first
+        time, to attach Google sign-in to an account that already exists.
+        """
         email = google_user_info["email"]
-        name = google_user_info.get("name", "")
-        picture = google_user_info.get("picture", "")
+        name = google_user_info.get("name") or ""
+        picture = google_user_info.get("picture") or ""
         google_id = google_user_info["google_id"]
         # refresh_token = google_user_info.get("refresh_token")  # Uncomment when enabling Save to Drive
 
-        db = next(get_db())
-        try:
-            # First, try to find existing user by email
+        user = db.query(User).filter(User.google_id == google_id).first()
+
+        if not user:
             user = db.query(User).filter(User.email == email).first()
-
+            if user and user.google_id and user.google_id != google_id:
+                # The account belongs to a different Google identity.
+                raise ValueError("This email is linked to a different Google account")
             if user:
-                # Update user with Google ID if not already set
-                if not user.google_id:
-                    user.google_id = google_id
-                user.name = name or user.name
-                user.picture = picture or user.picture
-                # if refresh_token:
-                #     user.google_refresh_token_enc = encryption.encrypt(refresh_token, user.id)
-                db.commit()
-                db.refresh(user)
-                return user
+                user.google_id = google_id
 
-            # Create new user
-            user = User(
-                email=email,
-                name=name,
-                picture=picture,
-                google_id=google_id,
-                is_active=True
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
+        if user:
+            if not user.is_active:
+                raise ValueError("Account is inactive")
+            user.name = name or user.name
+            user.picture = picture or user.picture
             # if refresh_token:
             #     user.google_refresh_token_enc = encryption.encrypt(refresh_token, user.id)
-            #     db.commit()
-            #     db.refresh(user)
+            db.commit()
+            db.refresh(user)
             return user
-            
-        finally:
-            db.close()
+
+        user = User(
+            email=email,
+            name=name,
+            picture=picture,
+            google_id=google_id,
+            is_active=True
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
 
 
 # Global instance

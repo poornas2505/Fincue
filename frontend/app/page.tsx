@@ -14,23 +14,38 @@ function HomeContent() {
   const [error, setError] = useState<string | null>(null)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
 
-  // Handle Google OAuth callback: ?access_token=... or ?auth_error=...
+  // Handle the return from Google sign-in: ?auth_code=... or ?auth_error=...
+  // The code is single-use and is swapped for tokens with a POST, so no token is ever in the URL.
   // Use both searchParams and window.location so we never miss the callback on return from Google
   useEffect(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
-    const accessToken = searchParams.get('access_token') ?? params?.get('access_token') ?? null
+    const authCode = searchParams.get('auth_code') ?? params?.get('auth_code') ?? null
     const authError = searchParams.get('auth_error') ?? params?.get('auth_error') ?? null
-    if (accessToken) {
-      api.setToken(accessToken)
+    if (authCode) {
+      // Take the code out of the address bar and history before using it.
       window.history.replaceState({}, '', window.location.pathname)
       setError(null)
-      setIsAuthenticated(true)
       setLoading(true)
-      loadOverview()
+      api.exchangeGoogleCode(authCode)
+        .then(() => {
+          setIsAuthenticated(true)
+          loadOverview()
+        })
+        .catch(() => {
+          setError('Google sign-in failed. Please try again.')
+          setIsAuthenticated(false)
+          setLoading(false)
+        })
       return
     }
     if (authError) {
-      setError(authError === 'access_denied' ? 'Google sign-in was cancelled.' : authError === 'invalid_token' ? 'Google sign-in failed. Please try again.' : `Sign-in error: ${authError}`)
+      const messages: Record<string, string> = {
+        access_denied: 'Google sign-in was cancelled.',
+        invalid_token: 'Google sign-in failed. Please try again.',
+        invalid_state: 'Google sign-in could not be confirmed for this browser. Please try again.',
+        email_not_verified: 'Google has not verified this email address. Verify it with Google, then try again.',
+      }
+      setError(messages[authError] ?? 'Google sign-in failed. Please try again.')
       window.history.replaceState({}, '', window.location.pathname)
     }
   }, [searchParams])
@@ -122,7 +137,7 @@ function HomeContent() {
       <div className="card bg-red-50 border border-red-200">
         <p className="text-red-800">{error}</p>
         <button 
-          onClick={() => { api.clearToken(); setIsAuthenticated(false); }}
+          onClick={() => { api.logout().finally(() => setIsAuthenticated(false)) }}
           className="mt-4 text-sm text-red-600 hover:text-red-800"
         >
           Sign out and try again
