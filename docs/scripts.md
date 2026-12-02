@@ -38,6 +38,12 @@ Starts backend, worker, and frontend as background processes.
 - ✅ Starts Frontend (port 3000)
 - ✅ Logs to `logs/` directory
 
+**Who can reach it:** only this computer. The backend and both frontends listen
+on `127.0.0.1`. To open the app from another device, start it with
+`BEEWISE_HTTPS=1 ./start.sh`, which shares one HTTPS address and keeps the plain
+HTTP ports local. `BEEWISE_HOST=0.0.0.0` puts the plain HTTP ports on the network
+and should only be used on a network you fully trust.
+
 **After running:**
 ```bash
 # View logs

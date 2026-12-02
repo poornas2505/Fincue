@@ -44,7 +44,82 @@ beewise_service_mode() {
     printf '%s\n' "native"
 }
 
+# Value of KEY in a dotenv-style file, without surrounding quotes.
+env_file_value() {
+    local file="$1" key="$2"
+    [ -f "$file" ] || return 0
+    sed -n "s/^${key}=//p" "$file" | tail -1 | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+random_secret() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex 24
+    else
+        LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 48
+    fi
+}
+
+# docker-compose.yml takes the Postgres and Redis passwords from the gitignored
+# .env file in the repo root. Create any that are missing.
+# Postgres keeps the password already used by backend/.env, because an existing
+# database volume only accepts the password it was created with.
+ensure_compose_env() {
+    local env_file="$BEEWISE_ROOT/.env"
+    local pg_pw redis_pw db_url
+    pg_pw="${POSTGRES_PASSWORD:-$(env_file_value "$env_file" POSTGRES_PASSWORD)}"
+    redis_pw="${REDIS_PASSWORD:-$(env_file_value "$env_file" REDIS_PASSWORD)}"
+    if [ -n "$(env_file_value "$env_file" POSTGRES_PASSWORD)" ] && [ -n "$(env_file_value "$env_file" REDIS_PASSWORD)" ]; then
+        return 0
+    fi
+    if [ ! -f "$env_file" ]; then
+        (umask 077 && : > "$env_file")
+    elif [ -n "$(tail -c 1 "$env_file")" ]; then
+        printf '\n' >> "$env_file"
+    fi
+    if [ -z "$(env_file_value "$env_file" POSTGRES_PASSWORD)" ]; then
+        if [ -z "$pg_pw" ]; then
+            db_url="$(env_file_value "$BEEWISE_ROOT/backend/.env" DATABASE_URL)"
+            pg_pw="$(printf '%s\n' "$db_url" | sed -n 's#^postgres\(ql\)\{0,1\}\(+[a-z0-9]*\)\{0,1\}://beewise:\([^@/]*\)@\(localhost\|127\.0\.0\.1\)[:/].*#\3#p')"
+        fi
+        if [ -z "$pg_pw" ]; then
+            pg_pw="$(random_secret)"
+        fi
+        printf 'POSTGRES_PASSWORD=%s\n' "$pg_pw" >> "$env_file"
+        echo "${YELLOW}Saved the Docker Postgres password to .env (gitignored).${NC}"
+    fi
+    if [ -z "$(env_file_value "$env_file" REDIS_PASSWORD)" ]; then
+        if [ -z "$redis_pw" ]; then
+            redis_pw="$(random_secret)"
+        fi
+        printf 'REDIS_PASSWORD=%s\n' "$redis_pw" >> "$env_file"
+        echo "${YELLOW}Saved the Docker Redis password to .env (gitignored).${NC}"
+    fi
+}
+
+# Docker Redis needs a password. Give it to the backend and worker started by
+# start.sh by adding it to any localhost Redis URL that has no credentials.
+# Environment variables win over backend/.env, so that file needs no edit.
+export_docker_redis_urls() {
+    local redis_pw var default current
+    redis_pw="$(env_file_value "$BEEWISE_ROOT/.env" REDIS_PASSWORD)"
+    [ -n "$redis_pw" ] || return 0
+    for var in REDIS_URL:0 CELERY_BROKER_URL:1 CELERY_RESULT_BACKEND:2; do
+        default="redis://localhost:6379/${var##*:}"
+        var="${var%%:*}"
+        current="${!var:-$(env_file_value "$BEEWISE_ROOT/backend/.env" "$var")}"
+        current="${current:-$default}"
+        case "$current" in
+            redis://localhost:6379*|redis://127.0.0.1:6379*)
+                export "$var=redis://:${redis_pw}@${current#redis://}"
+                ;;
+        esac
+    done
+}
+
 compose() {
+    if [ "${1:-}" != "version" ]; then
+        ensure_compose_env || return 1
+    fi
     if docker compose version >/dev/null 2>&1; then
         (cd "$BEEWISE_ROOT" && docker compose "$@")
     elif command -v docker-compose >/dev/null 2>&1; then
@@ -89,6 +164,7 @@ ensure_docker_services() {
         if compose exec -T postgres pg_isready -U beewise -d beewise >/dev/null 2>&1 \
             && compose exec -T redis redis-cli ping 2>/dev/null | grep -q PONG; then
             warn_docker_database_url
+            export_docker_redis_urls
             return 0
         fi
         sleep 1
@@ -97,11 +173,35 @@ ensure_docker_services() {
     return 1
 }
 
+# Lines for backend/.env when the backend is started by hand (make backend,
+# make migrate, dev.sh) instead of through start.sh.
+print_docker_backend_env() {
+    local redis_pw
+    redis_pw="$(env_file_value "$BEEWISE_ROOT/.env" REDIS_PASSWORD)"
+    echo "Postgres and Redis are published on 127.0.0.1 only. backend/.env needs:"
+    echo "  DATABASE_URL=$(docker_database_url)"
+    echo "  REDIS_URL=redis://:${redis_pw}@localhost:6379/0"
+    echo "  CELERY_BROKER_URL=redis://:${redis_pw}@localhost:6379/1"
+    echo "  CELERY_RESULT_BACKEND=redis://:${redis_pw}@localhost:6379/2"
+    echo "./start.sh fills in the Redis password by itself."
+}
+
+docker_database_url() {
+    printf 'postgresql://beewise:%s@localhost:5432/beewise\n' "$(env_file_value "$BEEWISE_ROOT/.env" POSTGRES_PASSWORD)"
+}
+
 warn_docker_database_url() {
     local env_file="$BEEWISE_ROOT/backend/.env"
-    if [ -f "$env_file" ] && grep -Eq '^DATABASE_URL=postgresql://localhost/beewise[[:space:]]*$' "$env_file"; then
-        echo "${YELLOW}Docker Postgres uses a password. In backend/.env set:${NC}"
-        echo "  DATABASE_URL=postgresql://beewise:beewise@localhost:5432/beewise"
+    local wanted current
+    wanted="$(docker_database_url)"
+    current="$(env_file_value "$env_file" DATABASE_URL)"
+    if [ -f "$env_file" ] && [ "${DATABASE_URL:-$current}" != "$wanted" ]; then
+        case "${DATABASE_URL:-$current}" in
+            ""|postgresql://localhost/beewise|postgresql://beewise:*@localhost:5432/beewise|postgresql://beewise:*@127.0.0.1:5432/beewise)
+                echo "${YELLOW}Docker Postgres uses the password in .env. In backend/.env set:${NC}"
+                echo "  DATABASE_URL=${wanted}"
+                ;;
+        esac
     fi
 }
 
@@ -183,8 +283,8 @@ ensure_native_services() {
     if ! postgres_ready || ! redis_ready; then
         echo "${RED}PostgreSQL and Redis need to be running.${NC}" >&2
         echo "Install them with your package manager, or install Docker and run: make docker-up" >&2
-        echo "Docker uses the same commands on macOS and Linux. Then set:" >&2
-        echo "  DATABASE_URL=postgresql://beewise:beewise@localhost:5432/beewise" >&2
+        echo "Docker uses the same commands on macOS and Linux. make docker-up prints" >&2
+        echo "the DATABASE_URL to put in backend/.env." >&2
         return 1
     fi
 }
