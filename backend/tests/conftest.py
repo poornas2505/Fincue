@@ -75,6 +75,45 @@ def admin_emails(monkeypatch):
     return _set
 
 
+@pytest.fixture()
+def db(db_session):
+    """Short name for the test database session."""
+    return db_session
+
+
+@pytest.fixture()
+def make_user(db_session):
+    """Create and return a saved user."""
+    import uuid
+
+    from app.models import User
+
+    def _make(email=None, name="Test User"):
+        user = User(email=email or f"{uuid.uuid4().hex[:8]}@example.com", name=name)
+        db_session.add(user)
+        db_session.commit()
+        db_session.refresh(user)
+        return user
+
+    return _make
+
+
+@pytest.fixture()
+def client_as(db_session):
+    """Return a function giving an API client already signed in as a given user."""
+    from app.routers.auth import get_current_user
+
+    def _client(user):
+        app.dependency_overrides[get_db] = lambda: db_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        return TestClient(app)
+
+    try:
+        yield _client
+    finally:
+        app.dependency_overrides.clear()
+
+
 @pytest.fixture(autouse=True)
 def _isolated_rate_limiter(monkeypatch):
     """Give every test fresh in-process request counters and keep Redis out of it."""

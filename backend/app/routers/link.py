@@ -3,8 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from datetime import datetime
+import logging
 
 from app.database import get_db
+from app.errors import log_error_reference
 from app.models import User, Item, Account, Balance, EventLog
 from app.schemas import LinkTokenRequest, LinkTokenResponse, LinkExchangeRequest, LinkExchangeResponse
 from app.plaid_client import plaid_client
@@ -14,6 +16,8 @@ from app.services.account_replacement import note_missing_accounts, stale_accoun
 from app.services.transaction_sync import transaction_sync_service
 from app.routers.auth import get_current_user
 from app.worker import sync_transactions_task, sync_investments_task
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/link", tags=["link"])
 
@@ -55,7 +59,11 @@ def create_link_token(
             update_mode_access_token=access_token,
         )
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Could not create link token: {str(e)}") from e
+        reference = log_error_reference(logger, "Plaid link token creation failed", e)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not create link token. Reference: {reference}",
+        ) from e
 
     return result
 
@@ -230,9 +238,13 @@ def refresh_item_accounts(
     try:
         accounts_result = plaid_client.get_accounts(access_token)
     except Exception as e:
+        reference = log_error_reference(logger, "Plaid account read failed", e)
         raise HTTPException(
             status_code=502,
-            detail=f"Could not read accounts from Plaid. Existing account data was not changed. {e}"
+            detail=(
+                "Could not read accounts from Plaid. Existing account data was not changed. "
+                f"Reference: {reference}"
+            ),
         ) from e
 
     existing_accounts = db.query(Account).filter(Account.item_id == item.id).all()
@@ -305,11 +317,12 @@ def refresh_item_accounts(
             )
             transactions_added = backfill.get('added', 0)
         except Exception as e:
+            reference = log_error_reference(logger, "Backfill for a newly added account failed", e)
             raise HTTPException(
                 status_code=502,
                 detail=(
                     "The new card was saved, but its past transactions could not be downloaded. "
-                    f"{e}"
+                    f"Reference: {reference}"
                 ),
             ) from e
 

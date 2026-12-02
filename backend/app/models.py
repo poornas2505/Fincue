@@ -399,7 +399,7 @@ class Property(Base):
     mortgage_balance = Column(Numeric(12, 2))  # Outstanding mortgage balance
     mortgage_account_id = Column(UUID(as_uuid=True), ForeignKey("accounts.id"), nullable=True)  # Linked mortgage account
     price_history = Column(JSON)  # JSON array of price history
-    zillow_id = Column(Text, unique=True)  # Zillow property ID
+    zillow_id = Column(Text)  # Zillow property ID. Unique per user, see __table_args__.
     zillow_url = Column(Text)  # Zillow property URL
     last_updated = Column(DateTime, default=datetime.utcnow, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -408,6 +408,9 @@ class Property(Base):
     mortgage_account = relationship("Account", back_populates="properties")
     
     __table_args__ = (
+        # Per user, so two people can track the same home and neither learns
+        # from an error that someone else already has that address.
+        UniqueConstraint("user_id", "zillow_id", name="uq_properties_user_zillow"),
         Index("ix_properties_user_id", "user_id"),
         Index("ix_properties_address", "address"),
         Index("ix_properties_zillow_id", "zillow_id"),
@@ -445,8 +448,8 @@ class CollaborationInvitation(Base):
     collaborator_email = Column(Text, nullable=False, index=True)  # Email of the invitee
     access_level = Column(Text, nullable=False, default='viewer')  # 'viewer' or 'editor'
     relationship_type = Column(Text, nullable=True)
-    token = Column(Text, unique=True, nullable=False, index=True)  # Token for link (valid 1 day)
-    code = Column(Text, unique=True, nullable=False, index=True)  # One-time code (valid 5 minutes)
+    token = Column(Text, unique=True, nullable=False, index=True)  # Keyed hash of the link token (valid 1 day)
+    code = Column(Text, unique=True, nullable=False, index=True)  # Keyed hash of the one-time code (valid 5 minutes)
     code_expires_at = Column(DateTime, nullable=False)  # Code expiration (5 minutes)
     token_expires_at = Column(DateTime, nullable=False)  # Token expiration (1 day)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

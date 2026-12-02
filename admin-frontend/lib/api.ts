@@ -36,9 +36,9 @@ class AdminApiClient {
   setSession(tokens: { access_token: string; refresh_token?: string | null }) {
     this.token = tokens.access_token
     if (typeof window !== 'undefined') {
-      localStorage.setItem(TOKEN_KEY, tokens.access_token)
+      sessionStorage.setItem(TOKEN_KEY, tokens.access_token)
       if (tokens.refresh_token) {
-        localStorage.setItem(REFRESH_KEY, tokens.refresh_token)
+        sessionStorage.setItem(REFRESH_KEY, tokens.refresh_token)
       }
     }
   }
@@ -49,20 +49,20 @@ class AdminApiClient {
 
   getToken(): string | null {
     if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem(TOKEN_KEY)
+      this.token = sessionStorage.getItem(TOKEN_KEY)
     }
     return this.token
   }
 
   private getRefreshToken(): string | null {
-    return typeof window !== 'undefined' ? localStorage.getItem(REFRESH_KEY) : null
+    return typeof window !== 'undefined' ? sessionStorage.getItem(REFRESH_KEY) : null
   }
 
   clearToken() {
     this.token = null
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(TOKEN_KEY)
-      localStorage.removeItem(REFRESH_KEY)
+      sessionStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(REFRESH_KEY)
     }
   }
 
