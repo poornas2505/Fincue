@@ -9,7 +9,7 @@ os.environ.setdefault("JWT_SECRET", "test-placeholder")
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import BigInteger, create_engine
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
@@ -30,6 +30,12 @@ def _jsonb_on_sqlite(element, compiler, **kw):
 def _uuid_on_sqlite(element, compiler, **kw):
     """SQLite has no UUID type. SQLAlchemy stores the 32 hex characters."""
     return "CHAR(32)"
+
+
+@compiles(BigInteger, "sqlite")
+def _bigint_on_sqlite(element, compiler, **kw):
+    """SQLite only auto-numbers a primary key declared as INTEGER (event_log.id)."""
+    return "INTEGER"
 
 
 @pytest.fixture()

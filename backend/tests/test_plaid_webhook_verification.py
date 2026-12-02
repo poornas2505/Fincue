@@ -229,3 +229,74 @@ def test_matches_a_token_built_independently_with_python_jose(verifier, key):
     )
     verifier.verify(token, BODY)
     assert base64.urlsafe_b64decode(token.split(".")[0] + "==")
+
+
+# --- fetching the key through the Plaid SDK ---
+
+def _sdk_key_response(jwk):
+    from plaid.model.jwk_public_key import JWKPublicKey
+    from plaid.model.webhook_verification_key_get_response import (
+        WebhookVerificationKeyGetResponse,
+    )
+
+    return WebhookVerificationKeyGetResponse(key=JWKPublicKey(**jwk), request_id="req-1")
+
+
+def test_a_key_returned_by_the_plaid_sdk_verifies_a_webhook(monkeypatch, key):
+    from app.plaid_client import plaid_client
+    from app.services import plaid_webhook_verification as module
+
+    requests = []
+
+    def fake_get(request):
+        requests.append(request)
+        return _sdk_key_response(key.jwk())
+
+    monkeypatch.setattr(plaid_client.client, "webhook_verification_key_get", fake_get)
+    verifier = PlaidWebhookVerifier(fetch_key=module._fetch_key_from_plaid)
+    verifier.verify(key.sign(BODY), BODY)
+    assert requests[0].key_id == key.key_id
+
+
+def test_an_expired_key_returned_by_the_plaid_sdk_is_refused(monkeypatch, key):
+    from app.plaid_client import plaid_client
+    from app.services import plaid_webhook_verification as module
+
+    monkeypatch.setattr(
+        plaid_client.client,
+        "webhook_verification_key_get",
+        lambda request: _sdk_key_response(key.jwk(expired_at=1700000500)),
+    )
+    verifier = PlaidWebhookVerifier(fetch_key=module._fetch_key_from_plaid)
+    with pytest.raises(WebhookVerificationError, match="expired"):
+        verifier.verify(key.sign(BODY), BODY)
+
+
+@pytest.mark.parametrize("status, outcome", [(400, None), (404, None), (500, "outage"), (None, "outage")])
+def test_plaid_api_errors_are_sorted_into_unknown_key_or_outage(monkeypatch, status, outcome):
+    import plaid
+
+    from app.plaid_client import plaid_client
+    from app.services import plaid_webhook_verification as module
+
+    def failing(request):
+        raise plaid.ApiException(status=status, reason="x")
+
+    monkeypatch.setattr(plaid_client.client, "webhook_verification_key_get", failing)
+    if outcome == "outage":
+        with pytest.raises(WebhookKeyUnavailable):
+            module._fetch_key_from_plaid("kid")
+    else:
+        assert module._fetch_key_from_plaid("kid") is None
+
+
+def test_a_network_failure_reaching_plaid_is_an_outage(monkeypatch):
+    from app.plaid_client import plaid_client
+    from app.services import plaid_webhook_verification as module
+
+    def failing(request):
+        raise ConnectionError("no route")
+
+    monkeypatch.setattr(plaid_client.client, "webhook_verification_key_get", failing)
+    with pytest.raises(WebhookKeyUnavailable):
+        module._fetch_key_from_plaid("kid")
