@@ -16,7 +16,6 @@ export default function SettingsPage() {
   const [items, setItems] = useState<any[]>([])
   const [connectionsLoading, setConnectionsLoading] = useState(true)
   const [loading, setLoading] = useState(false)
-  const [upgrading, setUpgrading] = useState(false)
   const [userLoading, setUserLoading] = useState(true)
   const [userError, setUserError] = useState<string | null>(null)
   // Drive (commented out – uncomment when enabling Save to Drive)
@@ -147,46 +146,6 @@ export default function SettingsPage() {
     }
   }
 
-  const handleUpgrade = async (newTier: string) => {
-    if (!user) return
-    
-    if (newTier === user.tier) {
-      return // Already on this tier
-    }
-
-    let confirmMessage = `Upgrade to ${newTier}?`
-    if (newTier === 'Pro') {
-      confirmMessage += ` This will trigger a full transaction history sync, which may take several minutes.`
-    } else {
-      confirmMessage += ` This will change your transaction history access.`
-    }
-    
-    if (!confirm(confirmMessage)) {
-      return
-    }
-
-    setUpgrading(true)
-    try {
-      const result = await api.upgradeTier(newTier)
-      
-      // Show success message with sync info if applicable
-      if (result.sync_triggered) {
-        alert(`${result.message}\n\nYour transaction history is being synced in the background. Please refresh the page in a few minutes to see your full history.`)
-      } else {
-        alert(result.message)
-      }
-      
-      // Reload user info to get updated tier
-      await loadUserInfo()
-    } catch (error: any) {
-      console.error('Failed to upgrade:', error)
-      const errorMessage = error?.detail || error?.message || 'Unknown error'
-      alert(`Failed to upgrade: ${errorMessage}`)
-    } finally {
-      setUpgrading(false)
-    }
-  }
-
   const currentTierInfo = user ? getTierFeatures(user.tier) : null
 
   return (
@@ -251,17 +210,16 @@ export default function SettingsPage() {
               )}
             </div>
 
-            {/* Upgrade Options */}
+            {/* Available plans. Plan changes are made by an admin, not from this page. */}
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-3">Upgrade Plan:</p>
+              <p className="text-sm font-medium text-gray-700 mb-3">Available Plans:</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                 {['Basic', 'Plus', 'Pro'].map((tier) => {
                   const tierInfo = getTierFeatures(tier)
                   if (!tierInfo) return null
                   
                   const isCurrent = user.tier === tier
-                  const isUpgrade = ['Basic', 'Plus', 'Pro'].indexOf(tier) > ['Basic', 'Plus', 'Pro'].indexOf(user.tier)
-                  
+
                   return (
                     <div
                       key={tier}
@@ -278,24 +236,14 @@ export default function SettingsPage() {
                         )}
                       </div>
                       <p className="text-lg font-bold mb-2">{tierInfo.price}</p>
-                      <p className="text-xs text-gray-600 mb-3">{tierInfo.history}</p>
-                      <button
-                        onClick={() => handleUpgrade(tier)}
-                        disabled={isCurrent || upgrading}
-                        className={`w-full text-sm py-2 rounded ${
-                          isCurrent
-                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                            : isUpgrade
-                            ? 'btn-primary'
-                            : 'btn-secondary'
-                        }`}
-                      >
-                        {isCurrent ? 'Current Plan' : isUpgrade ? 'Upgrade' : 'Downgrade'}
-                      </button>
+                      <p className="text-xs text-gray-600">{tierInfo.history}</p>
                     </div>
                   )
                 })}
               </div>
+              <p className="mt-3 text-sm text-gray-600">
+                To change your plan, contact BeeWise support.
+              </p>
             </div>
           </div>
         )}
