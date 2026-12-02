@@ -157,7 +157,9 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 ## License
 
-Proprietary - All rights reserved
+BeeLedger is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use, modify, and share it for free for any noncommercial purpose, such as personal use, research, or evaluation.
+
+Commercial use is not covered by that license and requires a separate paid license. To get one, email fincueai@gmail.com.
 
 ## Support
 
