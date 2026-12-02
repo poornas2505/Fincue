@@ -355,6 +355,7 @@ export default function ProfilePage() {
                 <input
                   type="text"
                   value={nameValue}
+                  maxLength={80}
                   onChange={(e) => setNameValue(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -412,6 +413,7 @@ export default function ProfilePage() {
                 <input
                   type="text"
                   value={firstNameValue}
+                  maxLength={80}
                   onChange={(e) => setFirstNameValue(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {

@@ -200,7 +200,7 @@ export function Navigation() {
                     onClick={handleUpgradeClick}
                     className="px-2 py-1 text-xs font-semibold text-primary hover:text-primary/80 hover:underline transition-colors"
                   >
-                    Upgrade →
+                    View plans →
                   </button>
                 )}
               </div>
