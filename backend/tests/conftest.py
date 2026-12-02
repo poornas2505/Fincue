@@ -34,7 +34,7 @@ def _uuid_on_sqlite(element, compiler, **kw):
 
 @compiles(BigInteger, "sqlite")
 def _bigint_on_sqlite(element, compiler, **kw):
-    """SQLite only auto-numbers a primary key declared as INTEGER (event_log.id)."""
+    """SQLite only auto-numbers a primary key declared as INTEGER."""
     return "INTEGER"
 
 
