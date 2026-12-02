@@ -1,21 +1,30 @@
 version: '3.8'
 
+# Postgres and Redis for local development.
+# Both are published on 127.0.0.1 only, so other devices on the network cannot
+# reach them. Passwords come from the gitignored .env file next to this file.
+# ./start.sh and `make docker-up` create that file if it is missing.
+
 services:
   postgres:
     image: postgres:14-alpine
     environment:
       POSTGRES_DB: beewise
       POSTGRES_USER: beewise
-      POSTGRES_PASSWORD: beewise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env, or run ./start.sh or make docker-up to create it}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env, or run ./start.sh or make docker-up to create it}"]
+    environment:
+      # Lets `redis-cli` inside the container authenticate without extra flags.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
 volumes:
   postgres_data:

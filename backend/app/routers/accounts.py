@@ -36,6 +36,7 @@ from app.services.account_replacement import (
     review_states_for,
 )
 from app.routers.auth import get_current_user
+from app.routers.admin import require_admin
 
 router = APIRouter(tags=["accounts"])
 
@@ -894,7 +895,9 @@ def force_sync_prices(
 
 
 @router.get("/investments/background-sync-status")
-def get_background_sync_status():
+def get_background_sync_status(
+    current_user: User = Depends(get_current_user)
+):
     """Get overall background sync service status."""
     return background_sync_service.get_sync_status()
 
@@ -925,14 +928,18 @@ def execute_dynamic_sync(
 
 
 @router.get("/investments/all-users-sync-status")
-def get_all_users_sync_status():
+def get_all_users_sync_status(
+    current_user: User = Depends(require_admin)
+):
     """Get sync status for all users (admin endpoint)."""
     return dynamic_sync_service.get_all_users_sync_status()
 
 
 @router.get("/investments/live-worker-status")
-def get_live_worker_status():
-    """Get live price worker status."""
+def get_live_worker_status(
+    current_user: User = Depends(require_admin)
+):
+    """Get live price worker status for every user (admin endpoint)."""
     return live_price_worker.get_worker_status()
 
 
@@ -945,7 +952,9 @@ def get_live_worker_user_status(
 
 
 @router.post("/investments/start-live-worker")
-def start_live_worker():
+def start_live_worker(
+    current_user: User = Depends(require_admin)
+):
     """Start the live price worker (admin endpoint)."""
     import asyncio
     asyncio.create_task(live_price_worker.start_worker())
@@ -953,7 +962,9 @@ def start_live_worker():
 
 
 @router.post("/investments/stop-live-worker")
-def stop_live_worker():
+def stop_live_worker(
+    current_user: User = Depends(require_admin)
+):
     """Stop the live price worker (admin endpoint)."""
     asyncio.create_task(live_price_worker.stop_worker())
     return {"message": "Live price worker stopped", "status": "stopped"}
@@ -1161,6 +1172,14 @@ def get_subscriptions(
     return insights_service.get_subscriptions(db, current_user.id, min_months)
 
 
+def _user_trip_transactions(db: Session, trip_id: UUID, user_id: UUID) -> List[Transaction]:
+    """Transactions linked to a trip that belong to the given user's accounts."""
+    return db.query(Transaction).join(Account).join(Item).filter(
+        Transaction.trip_id == trip_id,
+        Item.user_id == user_id
+    ).all()
+
+
 @router.get("/trips/potential", response_model=List[PotentialTripResponse])
 def detect_potential_trips(
     current_user: User = Depends(get_current_user),
@@ -1203,7 +1222,7 @@ def get_trips_after_date(
     
     result = []
     for trip in trips:
-        transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+        transactions = _user_trip_transactions(db, trip.id, current_user.id)
         total_amount = sum(abs(float(t.amount)) for t in transactions)
         
         result.append({
@@ -1236,16 +1255,19 @@ def confirm_trip(
     
     # If adding to existing trip, only need transaction_ids
     if existing_trip_id:
-        trip = trip_detection_service.confirm_trip(
-            db,
-            current_user.id,
-            '',  # location not needed
-            date.today(),  # dates not needed
-            date.today(),  # dates not needed
-            request.transaction_ids,
-            None,  # name not needed
-            existing_trip_id
-        )
+        try:
+            trip = trip_detection_service.confirm_trip(
+                db,
+                current_user.id,
+                '',  # location not needed
+                date.today(),  # dates not needed
+                date.today(),  # dates not needed
+                request.transaction_ids,
+                None,  # name not needed
+                existing_trip_id
+            )
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Trip not found")
     else:
         # Creating new trip, need all fields
         if not request.location or not request.start_date or not request.end_date:
@@ -1266,7 +1288,7 @@ def confirm_trip(
         )
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1324,7 +1346,7 @@ def update_trip(
         raise HTTPException(status_code=404, detail=str(e))
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1361,7 +1383,7 @@ def relink_trip_transactions(
         raise HTTPException(status_code=404, detail=str(e))
     
     # Get transaction count and total
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip.id).all()
+    transactions = _user_trip_transactions(db, trip.id, current_user.id)
     total_amount = sum(abs(float(t.amount)) for t in transactions)
     
     return {
@@ -1437,7 +1459,7 @@ def delete_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
     
     # Get all transactions linked to this trip
-    transactions = db.query(Transaction).filter(Transaction.trip_id == trip_uuid).all()
+    transactions = _user_trip_transactions(db, trip_uuid, current_user.id)
     
     # Unlink all transactions
     for txn in transactions:
