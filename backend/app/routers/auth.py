@@ -8,12 +8,16 @@ from uuid import UUID
 from app.config import settings
 from app.database import get_db
 from app.models import User
+from app.rate_limit import rate_limit
 from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.services.google_oauth import google_oauth_service
 from app.services.location_service import location_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Sign-in and sign-up share one allowance per address, which slows password guessing.
+_auth_rate_limit = Depends(rate_limit("auth", 5, 60))
 
 
 def _token_response(user: User) -> dict:
@@ -24,7 +28,7 @@ def _token_response(user: User) -> dict:
     }
 
 
-@router.post("/register", response_model=TokenResponse)
+@router.post("/register", response_model=TokenResponse, dependencies=[_auth_rate_limit])
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
     """Create an account with an email and password, and sign it in."""
     existing = db.query(User).filter(User.email == user_data.email).first()
@@ -43,7 +47,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     return _token_response(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[_auth_rate_limit])
 def login(credentials: UserLogin, db: Session = Depends(get_db)):
     """Sign in with an email and password. Never creates an account."""
     user = db.query(User).filter(User.email == credentials.email).first()

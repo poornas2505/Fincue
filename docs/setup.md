@@ -32,8 +32,17 @@ Pick one option.
 make docker-up      # make docker-down stops them
 ```
 
-The Docker database uses the user, password and database name `beewise`, so set
-`DATABASE_URL=postgresql://beewise:beewise@localhost:5432/beewise` in `backend/.env`.
+Both are published on `127.0.0.1` only, so other devices on your network cannot
+reach them, and both need a password. `make docker-up` (and `./start.sh`) creates
+a gitignored `.env` file in the repo root with `POSTGRES_PASSWORD` and
+`REDIS_PASSWORD`, then prints the `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL`
+and `CELERY_RESULT_BACKEND` lines to copy into `backend/.env`. `./start.sh` adds
+the Redis password for you, so with it only `DATABASE_URL` needs setting.
+
+If you already ran the Docker database before this change, its password is still
+the one it was created with. The scripts reuse the password from the
+`DATABASE_URL` in `backend/.env`, so nothing needs to change. To switch to a new
+one, run `ALTER USER beewise PASSWORD '...'` in `psql` and update both files.
 
 **Installed locally** (macOS with Homebrew shown):
 
