@@ -189,7 +189,8 @@ class InvestmentTransactionResponse(BaseModel):
 # Sync schemas
 class SyncRequest(BaseModel):
     item_id: UUID
-    backfill_days: Optional[int] = 90
+    # Plaid keeps at most two years of history, so a larger value only costs API calls.
+    backfill_days: Optional[int] = Field(default=90, ge=0, le=730)
     force_refresh: bool = False
 
 

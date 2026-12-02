@@ -73,3 +73,11 @@ def admin_emails(monkeypatch):
         monkeypatch.setattr(settings, "admin_emails", value)
     _set("")
     return _set
+
+
+@pytest.fixture(autouse=True)
+def _isolated_rate_limiter(monkeypatch):
+    """Give every test fresh in-process request counters and keep Redis out of it."""
+    from app import rate_limit
+
+    monkeypatch.setattr(rate_limit, "limiter", rate_limit.RateLimiter(redis_url=None))
