@@ -13,6 +13,7 @@ from app.schemas import (
     CollaborationInvitationResponse, AcceptInvitationRequest
 )
 from app.routers.auth import get_current_user
+from app.security import encryption
 from app.services.email_service import email_service
 from datetime import datetime, timedelta
 import secrets
@@ -175,8 +176,10 @@ def add_collaborator(
         collaborator_email=request.email,
         access_level=request.access_level,
         relationship_type=request.relationship_type,
-        token=token,
-        code=code,
+        # Only keyed hashes are stored. The plain token and code exist in the
+        # invitation email and nowhere else.
+        token=encryption.hash_invitation_secret(token),
+        code=encryption.hash_invitation_secret(code),
         code_expires_at=code_expires_at,
         token_expires_at=token_expires_at
     )
@@ -230,7 +233,7 @@ def accept_invitation(
     if request.code:
         # Find by code (valid 5 minutes)
         invitation = db.query(CollaborationInvitation).filter(
-            CollaborationInvitation.code == request.code,
+            CollaborationInvitation.code.in_(encryption.invitation_secret_hashes(request.code)),
             CollaborationInvitation.is_accepted == False,
             CollaborationInvitation.code_expires_at > datetime.utcnow()
         ).first()
@@ -241,7 +244,7 @@ def accept_invitation(
     elif request.token:
         # Find by token (valid 1 day)
         invitation = db.query(CollaborationInvitation).filter(
-            CollaborationInvitation.token == request.token,
+            CollaborationInvitation.token.in_(encryption.invitation_secret_hashes(request.token)),
             CollaborationInvitation.is_accepted == False,
             CollaborationInvitation.token_expires_at > datetime.utcnow()
         ).first()

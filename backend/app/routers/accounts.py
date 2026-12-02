@@ -5,8 +5,10 @@ from sqlalchemy import and_, func, desc, case
 from typing import List, Optional, Dict, Any
 from datetime import datetime, date
 from uuid import UUID
+import logging
 
 from app.database import get_db
+from app.errors import log_error_reference
 from app.models import User, Account, Balance, AccountLiability, Transaction, Holding, InvestmentTransaction, Item, EventLog, RecurringItem, Collaborator, Trip
 from app.schemas import (
     AccountResponse, TransactionResponse,
@@ -37,6 +39,8 @@ from app.services.account_replacement import (
 )
 from app.routers.auth import get_current_user
 from app.routers.admin import require_admin
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["accounts"])
 
@@ -433,7 +437,11 @@ def remove_item(
         
     except Exception as e:
         db.rollback()
-        return {"error": f"Failed to remove item: {str(e)}"}
+        reference = log_error_reference(logger, "Removing an item failed", e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to remove item. Reference: {reference}",
+        ) from e
 
 
 @router.delete("/accounts/{account_id}")
@@ -487,7 +495,11 @@ def remove_account(
         
     except Exception as e:
         db.rollback()
-        return {"error": f"Failed to remove account: {str(e)}"}
+        reference = log_error_reference(logger, "Removing an account failed", e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to remove account. Reference: {reference}",
+        ) from e
 
 
 @router.post("/cleanup")
@@ -561,7 +573,11 @@ def cleanup_inactive_data(
         
     except Exception as e:
         db.rollback()
-        return {"error": f"Failed to cleanup: {str(e)}"}
+        reference = log_error_reference(logger, "Cleaning up inactive data failed", e)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to clean up. Reference: {reference}",
+        ) from e
 
 
 @router.get("/transactions", response_model=List[TransactionResponse])

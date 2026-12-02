@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     
     # Security
     encryption_key: str  # 32-byte base64 encoded key
+    # Older encryption keys, comma-separated, newest first. Only used to read
+    # data written before a key rotation. See scripts/rotate_encryption_key.py.
+    encryption_key_previous: str = ""
     jwt_secret: str
     # Kept only so an existing .env with JWT_ALGORITHM still loads. It is not
     # used: the algorithm is fixed to HS256 in app/security.py.
@@ -61,7 +64,9 @@ class Settings(BaseSettings):
     # OpenAI (for transaction categorization only)
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
-    enable_ai_categorization: bool = True
+    # Off by default: when on, merchant names and descriptions of transactions
+    # that no built-in rule matches are sent to OpenAI.
+    enable_ai_categorization: bool = False
 
     # Local model for the finance health note. Runs on this computer through Ollama.
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -94,6 +99,13 @@ class Settings(BaseSettings):
     smtp_from_name: str = "BeeWise"
     smtp_use_tls: bool = True
     frontend_url: str = "http://localhost:3000"  # For invitation links
+    # Extra browser origins allowed to call the API, comma-separated, for example
+    # http://192.168.1.20:3000,http://192.168.1.20:3001. Localhost and
+    # FRONTEND_URL are always allowed. Wildcards are not accepted.
+    allowed_origins: str = ""
+    # Set by ./start.sh when BEEWISE_HOST shares the app over plain HTTP: this
+    # computer's own network address on the two app ports. Not for .env.
+    beewise_lan_origins: str = ""
     
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 

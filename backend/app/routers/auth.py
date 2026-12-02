@@ -8,8 +8,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 from uuid import UUID
+import logging
 
 from app.config import settings
+from app.errors import log_error_reference
 from app.database import get_db
 from app.models import User
 from app.rate_limit import rate_limit
@@ -18,6 +20,8 @@ from app.security import decode_access_claims, hash_password, verify_password
 from app.services import sessions
 from app.services.google_oauth import google_oauth_service, EmailNotVerifiedError
 from app.services.location_service import location_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -162,10 +166,15 @@ async def google_login():
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
+        reference = log_error_reference(logger, "Building the Google sign-in URL failed", e)
         raise HTTPException(
             status_code=503,
-            detail=f"Google OAuth error: {str(e)}. Check backend/.env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI) and that the redirect URI matches Google Cloud Console.",
-        )
+            detail=(
+                "Google sign-in is not available. Check backend/.env (GOOGLE_CLIENT_ID, "
+                "GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI) and that the redirect URI matches "
+                f"Google Cloud Console. Reference: {reference}"
+            ),
+        ) from e
     response = RedirectResponse(url=url)
     # Bind this sign-in to this browser. Lax lets the cookie come back on the
     # top-level redirect from Google and nowhere else cross-site.
