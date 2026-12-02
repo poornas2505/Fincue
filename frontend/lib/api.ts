@@ -93,10 +93,19 @@ class ApiClient {
     return this.request('/auth/google/status', { method: 'GET' })
   }
 
-  async login(email: string, name?: string) {
+  async login(email: string, password: string) {
     const data = await this.request('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, name }),
+      body: JSON.stringify({ email, password }),
+    })
+    this.setToken(data.access_token)
+    return data
+  }
+
+  async register(email: string, password: string, name?: string) {
+    const data = await this.request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, name }),
     })
     this.setToken(data.access_token)
     return data

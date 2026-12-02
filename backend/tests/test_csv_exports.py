@@ -34,7 +34,7 @@ def test_transactions_export_escapes_merchant_and_keeps_amounts(db, make_user, c
     user = make_user()
     other = make_user()
     rows = []
-    for owner, merchant in ((user, "=cmd|' /C calc'!A0"), (other, "Other Person Shop")):
+    for txn_id, (owner, merchant) in enumerate(((user, "=cmd|' /C calc'!A0"), (other, "Other Person Shop")), start=1):
         item = Item(user_id=owner.id, institution_id="ins_1", access_token_enc=b"x")
         db.add(item)
         db.flush()
@@ -49,6 +49,7 @@ def test_transactions_export_escapes_merchant_and_keeps_amounts(db, make_user, c
         db.flush()
         db.add(
             Transaction(
+                id=txn_id,  # SQLite does not auto-number a BigInteger key
                 account_pk=account.id,
                 provider_transaction_id=f"txn-{owner.id}",
                 posted_at=datetime(2026, 1, 15),

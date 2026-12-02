@@ -70,6 +70,13 @@ def get_accounts(current_user: User = Depends(get_current_user)):
 
 3. **Admin Endpoints**: Require a valid JWT for an email listed in `ADMIN_EMAILS`
    - Everything under `/admin` (`backend/app/routers/admin.py`)
+   - There is no built-in admin address. If `ADMIN_EMAILS` is empty, nobody is an admin.
+
+**Signing in**:
+- `POST /auth/register` creates an account with an email and a password of at least 8 characters.
+- `POST /auth/login` checks the email and password. It never creates an account, and it answers a wrong password and an unknown email the same way.
+- Passwords are stored only as salted scrypt hashes (`hash_password` and `verify_password` in `backend/app/security.py`).
+- An account that has no password (created before passwords existed, or created through Google) cannot sign in by email until its owner sets one from the backend folder: `python3 scripts/set_password.py you@example.com`.
 
 **Security Features**:
 - ✅ All sensitive endpoints require JWT

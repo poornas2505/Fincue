@@ -15,11 +15,10 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 def _admin_emails_list() -> list[str]:
-    """Admin emails: default from repo (non-PII) plus optional ADMIN_EMAILS from .env (comma-separated)."""
-    defaults = ["admin@beewise.com"]
+    """Admin emails from ADMIN_EMAILS in .env (comma-separated). Empty means nobody is an admin."""
     raw = (settings.admin_emails or "").strip()
-    extra = [e.strip().lower() for e in raw.split(",") if e.strip()] if raw else []
-    return list(dict.fromkeys([*defaults, *extra]))  # dedupe, keep order
+    emails = [e.strip().lower() for e in raw.split(",") if e.strip()]
+    return list(dict.fromkeys(emails))  # dedupe, keep order
 
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:

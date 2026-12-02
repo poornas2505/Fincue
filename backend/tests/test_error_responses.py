@@ -47,34 +47,21 @@ def test_link_token_failure_does_not_return_exception_text(monkeypatch, caplog):
     assert reference in caplog.text and SECRET_DETAIL in caplog.text
 
 
-def test_remove_item_failure_is_an_error_status_without_details(db, make_user, client_as, monkeypatch):
-    from app.models import Item
-
+def test_cleanup_failure_is_an_error_status_without_details(db, make_user, client_as, monkeypatch):
     user = make_user()
-    item = Item(user_id=user.id, institution_id="ins_1", access_token_enc=b"x")
-    db.add(item)
-    db.commit()
 
     def boom():
         raise RuntimeError(SECRET_DETAIL)
 
     monkeypatch.setattr(db, "commit", boom)
-    response = client_as(user).delete(f"/items/{item.id}")
+    response = client_as(user).post("/cleanup")
+    # Before the fix this was HTTP 200 with the exception text in the body.
     assert response.status_code == 500
-    assert response.json()["detail"].startswith("Failed to remove item. Reference: ")
+    assert response.json()["detail"].startswith("Failed to clean up. Reference: ")
     assert "password" not in response.text
 
 
-def test_remove_item_still_works(db, make_user, client_as):
-    from app.models import Item
-
-    user = make_user()
-    item = Item(user_id=user.id, institution_id="ins_1", access_token_enc=b"x")
-    db.add(item)
-    db.commit()
-    item_id = item.id
-
-    response = client_as(user).delete(f"/items/{item_id}")
+def test_cleanup_still_works(make_user, client_as):
+    response = client_as(make_user()).post("/cleanup")
     assert response.status_code == 200
     assert "error" not in response.json()
-    assert db.query(Item).filter(Item.id == item_id).first() is None

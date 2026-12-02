@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import secrets
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -135,6 +136,52 @@ class Encryption:
 
 
 encryption = Encryption()
+
+
+# Password hashing. scrypt from the standard library, so no extra dependency.
+# Stored format: scrypt$<n>$<r>$<p>$<salt b64>$<hash b64>
+_SCRYPT_N = 2 ** 14
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    return hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=_SCRYPT_DKLEN
+    )
+
+
+def hash_password(password: str) -> str:
+    """Hash a password with a fresh random salt."""
+    salt = secrets.token_bytes(16)
+    digest = _scrypt(password, salt, _SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
+    return "$".join([
+        "scrypt",
+        str(_SCRYPT_N),
+        str(_SCRYPT_R),
+        str(_SCRYPT_P),
+        base64.b64encode(salt).decode(),
+        base64.b64encode(digest).decode(),
+    ])
+
+
+# Checked when the account is missing or has no password, so a failed login
+# costs the same time whether or not the email exists.
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
+
+
+def verify_password(password: str, password_hash: Optional[str]) -> bool:
+    """Check a password against a stored hash. False for a missing or malformed hash."""
+    try:
+        scheme, n, r, p, salt_b64, digest_b64 = (password_hash or _DUMMY_PASSWORD_HASH).split("$")
+        if scheme != "scrypt":
+            raise ValueError("unknown scheme")
+        expected = base64.b64decode(digest_b64)
+        actual = _scrypt(password, base64.b64decode(salt_b64), int(n), int(r), int(p))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(actual, expected) and bool(password_hash)
 
 
 def create_access_token(user_id: UUID, expires_delta: Optional[timedelta] = None) -> str:
