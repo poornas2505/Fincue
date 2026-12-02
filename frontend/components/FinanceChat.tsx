@@ -76,7 +76,7 @@ export function FinanceChat() {
             }`}
           >
             <p className="text-xs font-medium text-gray-500">
-              {message.role === 'user' ? 'You' : 'BeeWise'}
+              {message.role === 'user' ? 'You' : 'FinCue'}
             </p>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-800">
               {message.content}

@@ -1,9 +1,9 @@
 #!/bin/bash
 
-# BeeWise Status Script
+# FinCue Status Script
 # Check status of all services
 
-echo "🐝 BeeWise Status"
+echo "🐝 FinCue Status"
 echo "=================="
 echo ""
 
@@ -12,9 +12,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ROOT/scripts/platform.sh"
 cd "$ROOT"
 
-BACKEND_PORT="${BEEWISE_BACKEND_PORT:-8000}"
-FRONTEND_PORT="${BEEWISE_FRONTEND_PORT:-3000}"
-ADMIN_PORT="${BEEWISE_ADMIN_PORT:-3001}"
+BACKEND_PORT="${FINCUE_BACKEND_PORT:-8000}"
+FRONTEND_PORT="${FINCUE_FRONTEND_PORT:-3000}"
+ADMIN_PORT="${FINCUE_ADMIN_PORT:-3001}"
 
 # Check if a process is running
 check_process() {
@@ -49,7 +49,7 @@ check_process() {
 report_data_services
 
 echo ""
-echo "BeeWise Services:"
+echo "FinCue Services:"
 check_process ".pids/backend.pid" "Backend API" "$BACKEND_PORT"
 check_process ".pids/worker.pid" "Celery Worker" ""
 check_process ".pids/frontend.pid" "Frontend" "$FRONTEND_PORT"

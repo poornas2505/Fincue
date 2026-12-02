@@ -1,6 +1,6 @@
 # Architecture Documentation
 
-Technical architecture details for BeeWise.
+Technical architecture details for FinCue.
 
 ## System Overview
 

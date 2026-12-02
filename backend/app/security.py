@@ -114,7 +114,7 @@ class Encryption:
             return False
 
     def _invitation_hash(self, value: str, master_key: bytes) -> str:
-        key = hashlib.sha256(b"beewise-invitation-v1:" + master_key).digest()
+        key = hashlib.sha256(b"fincue-invitation-v1:" + master_key).digest()
         return hmac.new(key, value.encode(), hashlib.sha256).hexdigest()
 
     def hash_invitation_secret(self, value: str) -> str:
@@ -211,8 +211,8 @@ def password_needs_rehash(password_hash: Optional[str]) -> bool:
 # Access tokens. HS256 is fixed here on purpose: the algorithm must never come
 # from the environment or from the token itself.
 JWT_ALGORITHM = "HS256"
-JWT_ISSUER = "beewise"
-JWT_AUDIENCE = "beewise-api"
+JWT_ISSUER = "fincue"
+JWT_AUDIENCE = "fincue-api"
 
 
 def create_access_token(

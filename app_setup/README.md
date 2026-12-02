@@ -1,6 +1,6 @@
 # App Setup
 
-A small GUI tool that guides you through configuring BeeWise (e.g. **Google OAuth**) step by step and writes the required variables to the backend `.env` file. It works on **Windows**, **Linux**, and **macOS**.
+A small GUI tool that guides you through configuring FinCue (e.g. **Google OAuth**) step by step and writes the required variables to the backend `.env` file. It works on **Windows**, **Linux**, and **macOS**.
 
 ## Prerequisites
 
@@ -13,9 +13,9 @@ A small GUI tool that guides you through configuring BeeWise (e.g. **Google OAut
 
 ### 1. Open a terminal
 
-- **Windows:** Press `Win + R`, type `cmd` or `powershell`, press Enter. Or open **Command Prompt** / **PowerShell** from the Start menu. To use the repo folder: `cd path\to\beewise` (use your actual path, e.g. `cd C:\Users\YourName\Documents\repos\beewise`).
-- **macOS:** Open **Terminal** (Spotlight: `Cmd + Space`, type “Terminal”) or **iTerm**. Then `cd path/to/beewise` (e.g. `cd ~/Documents/repos/beewise`).
-- **Linux:** Open **Terminal** (e.g. `Ctrl + Alt + T` on Ubuntu). Then `cd path/to/beewise` (e.g. `cd ~/repos/beewise`).
+- **Windows:** Press `Win + R`, type `cmd` or `powershell`, press Enter. Or open **Command Prompt** / **PowerShell** from the Start menu. To use the repo folder: `cd path\to\fincue` (use your actual path, e.g. `cd C:\Users\YourName\Documents\repos\fincue`).
+- **macOS:** Open **Terminal** (Spotlight: `Cmd + Space`, type “Terminal”) or **iTerm**. Then `cd path/to/fincue` (e.g. `cd ~/Documents/repos/fincue`).
+- **Linux:** Open **Terminal** (e.g. `Ctrl + Alt + T` on Ubuntu). Then `cd path/to/fincue` (e.g. `cd ~/repos/fincue`).
 
 ### 2. Go into `app_setup` and install dependencies
 
@@ -53,7 +53,7 @@ Press **Ctrl + C** in the terminal (Windows, Linux, or macOS) to stop the server
    - **Enter manually** – Type or paste Client ID, Client secret, and (optionally) Redirect URI.
 3. **Save to .env** – Writes `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to `backend/.env`. If the file or variables don’t exist, they are created.
 
-After saving, restart your BeeWise backend so it picks up the new values.
+After saving, restart your FinCue backend so it picks up the new values.
 
 The tool listens on `127.0.0.1` only and refuses requests that do not come from
 its own page on `localhost`, because it writes secrets to `backend/.env`. Open it

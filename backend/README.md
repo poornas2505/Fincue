@@ -1,4 +1,4 @@
-# BeeWise Backend
+# FinCue Backend
 
 FastAPI backend for Plaid integration.
 
@@ -18,7 +18,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 4. Create database:
 ```bash
-createdb beewise
+createdb fincue
 ```
 
 5. Run migrations:

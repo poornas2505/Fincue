@@ -1,23 +1,23 @@
-# Shared helpers for BeeWise dev scripts.
+# Shared helpers for FinCue dev scripts.
 # Sourced by start.sh, stop.sh, and status.sh. Not executed directly.
 #
 # macOS with Homebrew keeps using brew services (existing Mac setup).
 # Every other case prefers Docker Compose, which is the same on macOS and Linux.
-# Force a mode with BEEWISE_SERVICES=brew|docker|native
-# Optional local overrides live in .beewise.env (gitignored):
-#   BEEWISE_SERVICES=docker
-#   BEEWISE_BACKEND_PORT=8000
-#   BEEWISE_FRONTEND_PORT=3000
-#   BEEWISE_ADMIN_PORT=3001
+# Force a mode with FINCUE_SERVICES=brew|docker|native
+# Optional local overrides live in .fincue.env (gitignored):
+#   FINCUE_SERVICES=docker
+#   FINCUE_BACKEND_PORT=8000
+#   FINCUE_FRONTEND_PORT=3000
+#   FINCUE_ADMIN_PORT=3001
 
-if [ -z "${BEEWISE_ROOT:-}" ]; then
-    BEEWISE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -z "${FINCUE_ROOT:-}" ]; then
+    FINCUE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
 
-if [ -f "$BEEWISE_ROOT/.beewise.env" ]; then
+if [ -f "$FINCUE_ROOT/.fincue.env" ]; then
     set -a
     # shellcheck disable=SC1091
-    . "$BEEWISE_ROOT/.beewise.env"
+    . "$FINCUE_ROOT/.fincue.env"
     set +a
 fi
 
@@ -27,9 +27,9 @@ fi
 : "${RED:=$'\033[0;31m'}"
 : "${NC:=$'\033[0m'}"
 
-beewise_service_mode() {
-    if [ -n "${BEEWISE_SERVICES:-}" ]; then
-        printf '%s\n' "$BEEWISE_SERVICES"
+fincue_service_mode() {
+    if [ -n "${FINCUE_SERVICES:-}" ]; then
+        printf '%s\n' "$FINCUE_SERVICES"
         return 0
     fi
     # Leave existing Mac setups on Homebrew even if Docker is also installed.
@@ -64,7 +64,7 @@ random_secret() {
 # Postgres keeps the password already used by backend/.env, because an existing
 # database volume only accepts the password it was created with.
 ensure_compose_env() {
-    local env_file="$BEEWISE_ROOT/.env"
+    local env_file="$FINCUE_ROOT/.env"
     local pg_pw redis_pw db_url
     pg_pw="${POSTGRES_PASSWORD:-$(env_file_value "$env_file" POSTGRES_PASSWORD)}"
     redis_pw="${REDIS_PASSWORD:-$(env_file_value "$env_file" REDIS_PASSWORD)}"
@@ -78,8 +78,8 @@ ensure_compose_env() {
     fi
     if [ -z "$(env_file_value "$env_file" POSTGRES_PASSWORD)" ]; then
         if [ -z "$pg_pw" ]; then
-            db_url="$(env_file_value "$BEEWISE_ROOT/backend/.env" DATABASE_URL)"
-            pg_pw="$(printf '%s\n' "$db_url" | sed -n 's#^postgres\(ql\)\{0,1\}\(+[a-z0-9]*\)\{0,1\}://beewise:\([^@/]*\)@\(localhost\|127\.0\.0\.1\)[:/].*#\3#p')"
+            db_url="$(env_file_value "$FINCUE_ROOT/backend/.env" DATABASE_URL)"
+            pg_pw="$(printf '%s\n' "$db_url" | sed -n 's#^postgres\(ql\)\{0,1\}\(+[a-z0-9]*\)\{0,1\}://fincue:\([^@/]*\)@\(localhost\|127\.0\.0\.1\)[:/].*#\3#p')"
         fi
         if [ -z "$pg_pw" ]; then
             pg_pw="$(random_secret)"
@@ -101,12 +101,12 @@ ensure_compose_env() {
 # Environment variables win over backend/.env, so that file needs no edit.
 export_docker_redis_urls() {
     local redis_pw var default current
-    redis_pw="$(env_file_value "$BEEWISE_ROOT/.env" REDIS_PASSWORD)"
+    redis_pw="$(env_file_value "$FINCUE_ROOT/.env" REDIS_PASSWORD)"
     [ -n "$redis_pw" ] || return 0
     for var in REDIS_URL:0 CELERY_BROKER_URL:1 CELERY_RESULT_BACKEND:2; do
         default="redis://localhost:6379/${var##*:}"
         var="${var%%:*}"
-        current="${!var:-$(env_file_value "$BEEWISE_ROOT/backend/.env" "$var")}"
+        current="${!var:-$(env_file_value "$FINCUE_ROOT/backend/.env" "$var")}"
         current="${current:-$default}"
         case "$current" in
             redis://localhost:6379*|redis://127.0.0.1:6379*)
@@ -121,9 +121,9 @@ compose() {
         ensure_compose_env || return 1
     fi
     if docker compose version >/dev/null 2>&1; then
-        (cd "$BEEWISE_ROOT" && docker compose "$@")
+        (cd "$FINCUE_ROOT" && docker compose "$@")
     elif command -v docker-compose >/dev/null 2>&1; then
-        (cd "$BEEWISE_ROOT" && docker-compose "$@")
+        (cd "$FINCUE_ROOT" && docker-compose "$@")
     else
         echo "Docker Compose is not installed." >&2
         return 127
@@ -132,14 +132,14 @@ compose() {
 
 ensure_data_services() {
     local mode
-    mode="$(beewise_service_mode)"
+    mode="$(fincue_service_mode)"
     echo "${BLUE}Checking Postgres and Redis (${mode})...${NC}"
     case "$mode" in
         brew) ensure_brew_services ;;
         docker) ensure_docker_services ;;
         native) ensure_native_services ;;
         *)
-            echo "Unknown BEEWISE_SERVICES=$mode. Use brew, docker, or native." >&2
+            echo "Unknown FINCUE_SERVICES=$mode. Use brew, docker, or native." >&2
             return 1
             ;;
     esac
@@ -161,7 +161,7 @@ ensure_docker_services() {
     compose up -d
     local i
     for i in $(seq 1 30); do
-        if compose exec -T postgres pg_isready -U beewise -d beewise >/dev/null 2>&1 \
+        if compose exec -T postgres pg_isready -U fincue -d fincue >/dev/null 2>&1 \
             && compose exec -T redis redis-cli ping 2>/dev/null | grep -q PONG; then
             warn_docker_database_url
             export_docker_redis_urls
@@ -177,7 +177,7 @@ ensure_docker_services() {
 # make migrate, dev.sh) instead of through start.sh.
 print_docker_backend_env() {
     local redis_pw
-    redis_pw="$(env_file_value "$BEEWISE_ROOT/.env" REDIS_PASSWORD)"
+    redis_pw="$(env_file_value "$FINCUE_ROOT/.env" REDIS_PASSWORD)"
     echo "Postgres and Redis are published on 127.0.0.1 only. backend/.env needs:"
     echo "  DATABASE_URL=$(docker_database_url)"
     echo "  REDIS_URL=redis://:${redis_pw}@localhost:6379/0"
@@ -187,17 +187,17 @@ print_docker_backend_env() {
 }
 
 docker_database_url() {
-    printf 'postgresql://beewise:%s@localhost:5432/beewise\n' "$(env_file_value "$BEEWISE_ROOT/.env" POSTGRES_PASSWORD)"
+    printf 'postgresql://fincue:%s@localhost:5432/fincue\n' "$(env_file_value "$FINCUE_ROOT/.env" POSTGRES_PASSWORD)"
 }
 
 warn_docker_database_url() {
-    local env_file="$BEEWISE_ROOT/backend/.env"
+    local env_file="$FINCUE_ROOT/backend/.env"
     local wanted current
     wanted="$(docker_database_url)"
     current="$(env_file_value "$env_file" DATABASE_URL)"
     if [ -f "$env_file" ] && [ "${DATABASE_URL:-$current}" != "$wanted" ]; then
         case "${DATABASE_URL:-$current}" in
-            ""|postgresql://localhost/beewise|postgresql://beewise:*@localhost:5432/beewise|postgresql://beewise:*@127.0.0.1:5432/beewise)
+            ""|postgresql://localhost/fincue|postgresql://fincue:*@localhost:5432/fincue|postgresql://fincue:*@127.0.0.1:5432/fincue)
                 echo "${YELLOW}Docker Postgres uses the password in .env. In backend/.env set:${NC}"
                 echo "  DATABASE_URL=${wanted}"
                 ;;
@@ -206,8 +206,8 @@ warn_docker_database_url() {
 }
 
 use_local_runtime() {
-    local bin="$BEEWISE_ROOT/.beewise-runtime/bin"
-    local lib="$BEEWISE_ROOT/.beewise-runtime/lib"
+    local bin="$FINCUE_ROOT/.fincue-runtime/bin"
+    local lib="$FINCUE_ROOT/.fincue-runtime/lib"
     if [ -d "$bin" ]; then
         case ":$PATH:" in
             *":$bin:"*) ;;
@@ -258,7 +258,7 @@ try_systemctl_start() {
 
 ensure_native_services() {
     use_local_runtime
-    local runtime="$BEEWISE_ROOT/.beewise-runtime"
+    local runtime="$FINCUE_ROOT/.fincue-runtime"
     local pgdata="$runtime/pgdata"
     if ! postgres_ready; then
         if [ -x "$runtime/bin/pg_ctl" ] && [ -d "$pgdata" ]; then
@@ -291,7 +291,7 @@ ensure_native_services() {
 
 report_data_services() {
     local mode
-    mode="$(beewise_service_mode)"
+    mode="$(fincue_service_mode)"
     echo "Postgres and Redis (${mode}):"
     case "$mode" in
         brew)
@@ -307,7 +307,7 @@ report_data_services() {
             fi
             ;;
         docker|native)
-            if postgres_ready || { [ "$mode" = "docker" ] && compose exec -T postgres pg_isready -U beewise -d beewise >/dev/null 2>&1; }; then
+            if postgres_ready || { [ "$mode" = "docker" ] && compose exec -T postgres pg_isready -U fincue -d fincue >/dev/null 2>&1; }; then
                 echo -e "${GREEN}✓${NC} PostgreSQL"
             else
                 echo -e "${RED}✗${NC} PostgreSQL"
@@ -319,7 +319,7 @@ report_data_services() {
             fi
             ;;
         *)
-            echo -e "${RED}✗${NC} Unknown BEEWISE_SERVICES=$mode"
+            echo -e "${RED}✗${NC} Unknown FINCUE_SERVICES=$mode"
             ;;
     esac
 }
@@ -343,7 +343,7 @@ listening_pids() {
     fi
 }
 
-pid_is_beewise() {
+pid_is_fincue() {
     local pid="$1"
     local args cwd
     args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
@@ -359,7 +359,7 @@ pid_is_beewise() {
         cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)"
     fi
     case "$cwd" in
-        "$BEEWISE_ROOT"|"$BEEWISE_ROOT"/*)
+        "$FINCUE_ROOT"|"$FINCUE_ROOT"/*)
             return 0
             ;;
     esac
@@ -370,7 +370,7 @@ port_blocked_by_other() {
     local port="$1"
     local pid
     for pid in $(listening_pids "$port"); do
-        if ! pid_is_beewise "$pid"; then
+        if ! pid_is_fincue "$pid"; then
             return 0
         fi
     done
@@ -387,8 +387,8 @@ require_port_available() {
     fi
     if port_blocked_by_other "$port"; then
         echo "${RED}${name} port ${port} is already used by another program (PID ${pid}).${NC}" >&2
-        echo "Leave that program running. Set a different port in .beewise.env, for example:" >&2
-        echo "  BEEWISE_BACKEND_PORT=8002" >&2
+        echo "Leave that program running. Set a different port in .fincue.env, for example:" >&2
+        echo "  FINCUE_BACKEND_PORT=8002" >&2
         echo "and point frontend/.env.local at http://localhost:8002" >&2
         return 1
     fi
@@ -396,11 +396,11 @@ require_port_available() {
     return 1
 }
 
-stop_beewise_on_port() {
+stop_fincue_on_port() {
     local port="$1"
     local pid
     for pid in $(listening_pids "$port"); do
-        if pid_is_beewise "$pid"; then
+        if pid_is_fincue "$pid"; then
             kill "$pid" 2>/dev/null || true
             sleep 1
             if ps -p "$pid" >/dev/null 2>&1; then

@@ -10,7 +10,7 @@ export function getApiUrl(): string {
     return configured
   }
   if (window.location.protocol === 'https:') {
-    return `${window.location.origin}/beewise-api`
+    return `${window.location.origin}/fincue-api`
   }
   try {
     const api = new URL(configured)

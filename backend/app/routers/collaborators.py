@@ -196,7 +196,7 @@ def add_collaborator(
     try:
         email_sent = email_service.send_collaborator_invitation(
             to_email=request.email,
-            owner_name=current_user.name or "BeeWise User",
+            owner_name=current_user.name or "FinCue User",
             owner_first_name=current_user.first_name,
             access_level=request.access_level,
             relationship_type=request.relationship_type,

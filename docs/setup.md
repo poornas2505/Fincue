@@ -1,6 +1,6 @@
 # Setup guide
 
-How to run BeeWise on your own machine (macOS, Linux or Windows). The short version is in the main [README](../README.md); this page has every step, plus troubleshooting.
+How to run FinCue on your own machine (macOS, Linux or Windows). The short version is in the main [README](../README.md); this page has every step, plus troubleshooting.
 
 ## Prerequisites
 
@@ -42,14 +42,14 @@ the Redis password for you, so with it only `DATABASE_URL` needs setting.
 If you already ran the Docker database before this change, its password is still
 the one it was created with. The scripts reuse the password from the
 `DATABASE_URL` in `backend/.env`, so nothing needs to change. To switch to a new
-one, run `ALTER USER beewise PASSWORD '...'` in `psql` and update both files.
+one, run `ALTER USER fincue PASSWORD '...'` in `psql` and update both files.
 
 **Installed locally** (macOS with Homebrew shown):
 
 ```bash
 brew services start postgresql@14
 brew services start redis
-createdb beewise
+createdb fincue
 ```
 
 ## 2. Backend
@@ -139,8 +139,8 @@ More scenarios are in the [testing guide](testing.md).
 
 - Backend health: http://localhost:8000/health returns `{"status":"healthy"}`
 - API docs: http://localhost:8000/docs (Swagger UI) and http://localhost:8000/redoc
-- Frontend: http://localhost:3000 shows the BeeWise home page
-- Database: `psql beewise -c "\dt"` lists the tables
+- Frontend: http://localhost:3000 shows the FinCue home page
+- Database: `psql fincue -c "\dt"` lists the tables
 
 ## Plaid credentials
 

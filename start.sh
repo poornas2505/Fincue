@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# BeeWise Startup Script
+# FinCue Startup Script
 # Starts backend, worker, and frontend services.
 # macOS with Homebrew: starts Postgres and Redis with brew.
 # Linux, and any machine using Docker: starts them with docker compose,
@@ -13,34 +13,34 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/platform.sh
 source "$ROOT/scripts/platform.sh"
 
-echo "🐝 Starting BeeWise..."
+echo "🐝 Starting FinCue..."
 echo ""
 
-BACKEND_PORT="${BEEWISE_BACKEND_PORT:-8000}"
-FRONTEND_PORT="${BEEWISE_FRONTEND_PORT:-3000}"
-ADMIN_PORT="${BEEWISE_ADMIN_PORT:-3001}"
+BACKEND_PORT="${FINCUE_BACKEND_PORT:-8000}"
+FRONTEND_PORT="${FINCUE_FRONTEND_PORT:-3000}"
+ADMIN_PORT="${FINCUE_ADMIN_PORT:-3001}"
 # The app listens on this computer only. To reach it from other devices, set
-# BEEWISE_HTTPS=1, which keeps the plain HTTP ports local and shares one HTTPS
-# address. BEEWISE_HOST=0.0.0.0 still works but sends sign-in tokens and bank
+# FINCUE_HTTPS=1, which keeps the plain HTTP ports local and shares one HTTPS
+# address. FINCUE_HOST=0.0.0.0 still works but sends sign-in tokens and bank
 # data over plain HTTP, so it is only for a network you fully trust.
-if [ "${BEEWISE_HTTPS:-}" = "1" ]; then
+if [ "${FINCUE_HTTPS:-}" = "1" ]; then
     APP_HOST="127.0.0.1"
 else
-    APP_HOST="${BEEWISE_HOST:-127.0.0.1}"
+    APP_HOST="${FINCUE_HOST:-127.0.0.1}"
 fi
 case "$APP_HOST" in
     127.*|localhost|::1) APP_HOST_IS_LOCAL=1 ;;
     *)
         APP_HOST_IS_LOCAL=0
-        echo "${YELLOW}BEEWISE_HOST=${APP_HOST}: other devices on this network can reach BeeWise over plain HTTP.${NC}"
-        echo "${YELLOW}Use BEEWISE_HTTPS=1 instead to share it over HTTPS.${NC}"
+        echo "${YELLOW}FINCUE_HOST=${APP_HOST}: other devices on this network can reach FinCue over plain HTTP.${NC}"
+        echo "${YELLOW}Use FINCUE_HTTPS=1 instead to share it over HTTPS.${NC}"
         ;;
 esac
 
-# BEEWISE_PROD=1 runs without the development servers: the API without
+# FINCUE_PROD=1 runs without the development servers: the API without
 # auto-reload, and both frontends as optimized builds (next build, next start).
 # Use it whenever anyone other than you can reach the app.
-if [ "${BEEWISE_PROD:-}" = "1" ]; then
+if [ "${FINCUE_PROD:-}" = "1" ]; then
     UVICORN_RELOAD=()
     NEXT_MODE="start"
 else
@@ -60,13 +60,13 @@ detect_lan_ip() {
 
 # The API only answers browsers at addresses it has been told about, and each
 # page may only call addresses its content policy names. For plain-HTTP sharing
-# (BEEWISE_HOST), name this computer's network address for both. HTTPS sharing
+# (FINCUE_HOST), name this computer's network address for both. HTTPS sharing
 # needs neither, because the page and the API share one address.
 if [ "$APP_HOST_IS_LOCAL" = "0" ]; then
     SHARE_IP="$(detect_lan_ip)"
     if [ -n "$SHARE_IP" ]; then
-        export BEEWISE_LAN_ORIGINS="http://${SHARE_IP}:${FRONTEND_PORT},http://${SHARE_IP}:${ADMIN_PORT}"
-        export BEEWISE_CSP_CONNECT="http://${SHARE_IP}:${BACKEND_PORT}"
+        export FINCUE_LAN_ORIGINS="http://${SHARE_IP}:${FRONTEND_PORT},http://${SHARE_IP}:${ADMIN_PORT}"
+        export FINCUE_CSP_CONNECT="http://${SHARE_IP}:${BACKEND_PORT}"
     else
         echo "${YELLOW}Could not find this computer's network address. Set ALLOWED_ORIGINS in backend/.env${NC}"
         echo "${YELLOW}to the address other devices use, for example http://192.168.1.20:${FRONTEND_PORT}.${NC}"
@@ -180,18 +180,18 @@ else
     echo "${YELLOW}Admin frontend not set up. Run 'cd admin-frontend && npm install' first.${NC}"
 fi
 
-HTTPS_PORT="${BEEWISE_HTTPS_PORT:-8443}"
-if [ "${BEEWISE_HTTPS:-}" = "1" ]; then
+HTTPS_PORT="${FINCUE_HTTPS_PORT:-8443}"
+if [ "${FINCUE_HTTPS:-}" = "1" ]; then
     echo ""
     echo "${GREEN}Starting secure address for other computers...${NC}"
     "$ROOT/scripts/issue-lan-cert.sh"
     require_port_available "$HTTPS_PORT" "HTTPS"
     (
         cd "$ROOT"
-        BEEWISE_CERT_DIR="$ROOT/.beewise-runtime/certs" \
-        BEEWISE_HTTPS_PORT="$HTTPS_PORT" \
-        BEEWISE_FRONTEND_PORT="$FRONTEND_PORT" \
-        BEEWISE_BACKEND_PORT="$BACKEND_PORT" \
+        FINCUE_CERT_DIR="$ROOT/.fincue-runtime/certs" \
+        FINCUE_HTTPS_PORT="$HTTPS_PORT" \
+        FINCUE_FRONTEND_PORT="$FRONTEND_PORT" \
+        FINCUE_BACKEND_PORT="$BACKEND_PORT" \
         nohup node scripts/lan-https-proxy.js > "$ROOT/logs/https.log" 2>&1 &
         echo $! > "$ROOT/.pids/https.pid"
     )
@@ -199,7 +199,7 @@ if [ "${BEEWISE_HTTPS:-}" = "1" ]; then
 fi
 
 echo ""
-echo "${GREEN}✅ BeeWise is starting up!${NC}"
+echo "${GREEN}✅ FinCue is starting up!${NC}"
 echo ""
 echo "📊 URLs:"
 echo "  Consumer Frontend: http://localhost:${FRONTEND_PORT}"
@@ -208,10 +208,10 @@ echo "  Backend:           http://localhost:${BACKEND_PORT}"
 echo "  API Docs:          http://localhost:${BACKEND_PORT}/docs"
 if command -v ip >/dev/null 2>&1; then
     LAN_IP="$(ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1)"
-    if [ -n "$LAN_IP" ] && { [ "${BEEWISE_HTTPS:-}" = "1" ] || [ "$APP_HOST_IS_LOCAL" = "0" ]; }; then
+    if [ -n "$LAN_IP" ] && { [ "${FINCUE_HTTPS:-}" = "1" ] || [ "$APP_HOST_IS_LOCAL" = "0" ]; }; then
         echo ""
         echo "  Other computers on this network:"
-        if [ "${BEEWISE_HTTPS:-}" = "1" ]; then
+        if [ "${FINCUE_HTTPS:-}" = "1" ]; then
             echo "    https://${LAN_IP}:${HTTPS_PORT}"
         else
             echo "    App:   http://${LAN_IP}:${FRONTEND_PORT}"

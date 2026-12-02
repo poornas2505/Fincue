@@ -16,7 +16,7 @@ export const faqByPage: Record<string, FaqItem[]> = {
     },
     {
       question: 'How can I get more help?',
-      answer: 'You can reach us from Settings or email support@beewise.app with questions.',
+      answer: 'You can reach us from Settings or email fincueai@gmail.com with questions.',
     },
   ],
   '/': [

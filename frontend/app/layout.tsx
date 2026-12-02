@@ -6,8 +6,8 @@ import { IdleSignOut } from '@/components/IdleSignOut'
 import { ToastContainer } from '@/components/Toast'
 
 export const metadata: Metadata = {
-  title: 'BeeWise - Personal Finance',
-  description: 'Manage your finances with BeeWise',
+  title: 'FinCue - Personal Finance',
+  description: 'Manage your finances with FinCue',
 }
 
 export const viewport: Viewport = {

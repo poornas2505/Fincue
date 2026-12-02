@@ -20,7 +20,7 @@ function apiOrigin() {
  */
 /** Extra API address set by ./start.sh when the app is shared over plain HTTP. */
 function sharedApiOrigins() {
-  return (process.env.BEEWISE_CSP_CONNECT || '')
+  return (process.env.FINCUE_CSP_CONNECT || '')
     .split(',')
     .map((value) => {
       try {
