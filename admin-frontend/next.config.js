@@ -18,6 +18,21 @@ function apiOrigin() {
  * - Connections: this site, the API.
  * - frame-ancestors 'none': the app can never be shown inside another page.
  */
+/** Extra API address set by ./start.sh when the app is shared over plain HTTP. */
+function sharedApiOrigins() {
+  return (process.env.BEEWISE_CSP_CONNECT || '')
+    .split(',')
+    .map((value) => {
+      try {
+        const url = new URL(value.trim())
+        return ['http:', 'https:'].includes(url.protocol) ? url.origin : null
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+}
+
 function contentSecurityPolicy() {
   const scriptSrc = ["'self'", "'unsafe-inline'"]
   const connectSrc = [
@@ -26,6 +41,7 @@ function contentSecurityPolicy() {
     'http://localhost:*',
     'http://127.0.0.1:*',
   ]
+  connectSrc.push(...sharedApiOrigins())
   if (isDev) {
     scriptSrc.push("'unsafe-eval'")
     connectSrc.push('ws:', 'wss:')
