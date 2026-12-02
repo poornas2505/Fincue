@@ -266,6 +266,18 @@ class ApiClient {
   }
 
   /**
+   * Change the password. Every other device is signed out, and this one
+   * carries on with the new tokens the server returns.
+   */
+  async changePassword(currentPassword: string, newPassword: string) {
+    const data = await this.request('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    })
+    this.setSession(data)
+  }
+
+  /**
    * Sign out on the server, then forget the tokens here. By default every
    * device is signed out. Pass allSessions=false to end only this session.
    * The local tokens are cleared even if the server cannot be reached.

@@ -31,12 +31,19 @@ class UserLogin(_LowercaseEmail):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: UUID
     email: str
     name: Optional[str]
     first_name: Optional[str]
     tier: str
+    # False for accounts that only sign in with Google.
+    has_password: bool = False
     city: Optional[str] = None
     zipcode: Optional[str] = None
     state: Optional[str] = None

@@ -38,7 +38,12 @@ class User(Base):
     # before sign-up required the link.
     email_verified_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    
+
+    @property
+    def has_password(self) -> bool:
+        """False for accounts that only sign in with Google."""
+        return bool(self.password_hash)
+
     items = relationship("Item", back_populates="user", cascade="all, delete-orphan")
     properties = relationship("Property", back_populates="user", cascade="all, delete-orphan")
     owned_collaborations = relationship("Collaborator", foreign_keys="Collaborator.owner_id", back_populates="owner")

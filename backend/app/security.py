@@ -141,15 +141,29 @@ encryption = Encryption()
 
 # Password hashing. scrypt from the standard library, so no extra dependency.
 # Stored format: scrypt$<n>$<r>$<p>$<salt b64>$<hash b64>
-_SCRYPT_N = 2 ** 14
+# The cost is stored with each hash, so raising it here keeps old hashes
+# working. They are replaced at the owner's next sign-in (password_needs_rehash).
+# N=2**17 with r=8 uses about 128 MB for a fraction of a second per check.
+_SCRYPT_N = 2 ** 17
 _SCRYPT_R = 8
 _SCRYPT_P = 1
 _SCRYPT_DKLEN = 32
+# Refuse stored costs above this, so a corrupted row cannot ask for huge memory.
+_SCRYPT_MAX_N = 2 ** 20
 
 
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    if n > _SCRYPT_MAX_N or r > 32 or p > 16:
+        raise ValueError("scrypt cost out of range")
     return hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=_SCRYPT_DKLEN
+        password.encode("utf-8"),
+        salt=salt,
+        n=n,
+        r=r,
+        p=p,
+        dklen=_SCRYPT_DKLEN,
+        # scrypt needs about 128 * n * r bytes. OpenSSL's default cap is 32 MB.
+        maxmem=128 * n * r * (p + 1) + 1024 * 1024,
     )
 
 
@@ -183,6 +197,15 @@ def verify_password(password: str, password_hash: Optional[str]) -> bool:
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected) and bool(password_hash)
+
+
+def password_needs_rehash(password_hash: Optional[str]) -> bool:
+    """True when a stored hash was made with a lower cost than the current one."""
+    try:
+        scheme, n, r, p, _salt, _digest = (password_hash or "").split("$")
+        return scheme != "scrypt" or (int(n), int(r), int(p)) != (_SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
+    except ValueError:
+        return False
 
 
 # Access tokens. HS256 is fixed here on purpose: the algorithm must never come
