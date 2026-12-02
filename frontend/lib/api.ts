@@ -184,13 +184,6 @@ class ApiClient {
     return this.request('/auth/me')
   }
 
-  async upgradeTier(tier: string) {
-    return this.request('/auth/upgrade', {
-      method: 'POST',
-      body: JSON.stringify({ tier })
-    })
-  }
-
   async getAccounts(filters?: { owner?: string; institution?: string }) {
     const params = new URLSearchParams(filters as any)
     return this.request(`/accounts?${params}`)

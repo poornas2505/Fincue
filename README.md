@@ -88,6 +88,8 @@ beewise/
 - **Plus**: $9.99/month with last 3 months of transaction history + priority support
 - **Pro**: $19.99/month with full transaction history + all features
 
+Users cannot change their own tier. There is no payment integration yet, so a tier is set only from the admin dashboard (`PATCH /admin/users/{user_id}/tier`). Moving a user to Pro queues a full-history sync for their linked items.
+
 ### Future Enhancements
 - Recurring transaction detection
 - Alerts (low balance, large transactions)
