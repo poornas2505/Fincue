@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from jose import jwt
+import jwt
 from pydantic import ValidationError
 
 from app.config import Settings, settings
@@ -35,6 +35,10 @@ def register(client, email=EMAIL, password=PASSWORD):
     response = client.post("/auth/register", json={"email": email, "password": password, "name": "User"})
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def unverified_claims(token):
+    return jwt.decode(token, options={"verify_signature": False})
 
 
 def bearer(tokens):
@@ -257,7 +261,7 @@ def test_google_identity_cannot_take_an_account_linked_to_another_google_id(clie
 
 def test_access_token_is_short_lived_and_has_standard_claims(client):
     tokens = register(client)
-    claims = jwt.get_unverified_claims(tokens["access_token"])
+    claims = unverified_claims(tokens["access_token"])
     assert claims["iss"] == JWT_ISSUER
     assert claims["aud"] == JWT_AUDIENCE
     assert claims["ver"] == 0
@@ -483,7 +487,7 @@ def test_sign_in_after_logout_works(client):
     client.post("/auth/logout", headers=bearer(tokens))
     again = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert again.status_code == 200
-    assert jwt.get_unverified_claims(again.json()["access_token"])["ver"] == 1
+    assert unverified_claims(again.json()["access_token"])["ver"] == 1
     assert client.get("/auth/me", headers=bearer(again.json())).json()["email"] == EMAIL
 
 

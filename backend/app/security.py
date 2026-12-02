@@ -6,7 +6,8 @@ import secrets
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError
 from datetime import datetime, timedelta
 from typing import Optional, Tuple
 from uuid import UUID
@@ -174,16 +175,10 @@ def decode_access_claims(token: str) -> Optional[Tuple[UUID, int]]:
             algorithms=[JWT_ALGORITHM],
             audience=JWT_AUDIENCE,
             issuer=JWT_ISSUER,
-            options={
-                "require_exp": True,
-                "require_iat": True,
-                "require_sub": True,
-                "require_aud": True,
-                "require_iss": True,
-            },
+            options={"require": ["exp", "iat", "sub", "aud", "iss"]},
         )
         return UUID(payload["sub"]), int(payload["ver"])
-    except (JWTError, KeyError, ValueError, TypeError):
+    except (PyJWTError, KeyError, ValueError, TypeError):
         return None
 
 
