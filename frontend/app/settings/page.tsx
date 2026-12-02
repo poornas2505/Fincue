@@ -348,19 +348,19 @@ export default function SettingsPage() {
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
-              onClick={() => window.open(api.getExportUrl('transactions'), '_blank')}
+              onClick={() => api.downloadExport('transactions').catch((err) => alert(`Export failed: ${err.message}`))}
               className="btn-secondary w-full sm:w-auto"
             >
               Export Transactions
             </button>
             <button
-              onClick={() => window.open(api.getExportUrl('holdings'), '_blank')}
+              onClick={() => api.downloadExport('holdings').catch((err) => alert(`Export failed: ${err.message}`))}
               className="btn-secondary w-full sm:w-auto"
             >
               Export Holdings
             </button>
             <button
-              onClick={() => window.open(api.getExportUrl('inv_txns'), '_blank')}
+              onClick={() => api.downloadExport('inv_txns').catch((err) => alert(`Export failed: ${err.message}`))}
               className="btn-secondary w-full sm:w-auto"
             >
               Export Investment Transactions

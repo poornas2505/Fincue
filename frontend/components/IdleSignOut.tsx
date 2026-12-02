@@ -17,8 +17,10 @@ export function IdleSignOut() {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const clearTokenAndRedirect = useCallback(() => {
-    api.clearToken()
-    window.location.href = '/'
+    // End this session on the server too. Other devices stay signed in.
+    api.logout(false).finally(() => {
+      window.location.href = '/'
+    })
   }, [])
 
   const resetTimer = useCallback(() => {
