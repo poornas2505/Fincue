@@ -1,19 +1,32 @@
 """Pydantic schemas for API requests/responses."""
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Optional, List, Literal
 from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
 
 
+def normalize_email(value: str) -> str:
+    """One spelling per address: accounts and admin rights are keyed on email,
+    so Boss@Example.com and boss@example.com must be the same account."""
+    return value.strip().lower()
+
+
+class _LowercaseEmail(BaseModel):
+    @field_validator("email", check_fields=False)
+    @classmethod
+    def _lowercase_email(cls, value: str) -> str:
+        return normalize_email(value)
+
+
 # Auth schemas
-class UserCreate(BaseModel):
+class UserCreate(_LowercaseEmail):
     email: EmailStr
     name: Optional[str] = Field(None, max_length=80)
     password: str = Field(min_length=8, max_length=128)
 
 
-class UserLogin(BaseModel):
+class UserLogin(_LowercaseEmail):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
@@ -54,6 +67,18 @@ class LogoutRequest(BaseModel):
     # session that owns refresh_token; other devices carry on after a silent refresh.
     all_sessions: bool = True
     refresh_token: Optional[str] = Field(default=None, max_length=512)
+
+
+class RegistrationPending(BaseModel):
+    """Answer to sign-up: nothing is signed in until the emailed link is confirmed."""
+    verification_required: bool = True
+    # False when the server has no email settings; the link is in its log instead.
+    email_sent: bool
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class SignInCodeExchange(BaseModel):
@@ -253,7 +278,7 @@ class FinanceChatResponse(BaseModel):
 
 
 # Collaborator schemas
-class CollaboratorRequest(BaseModel):
+class CollaboratorRequest(_LowercaseEmail):
     email: EmailStr
     access_level: str = Field(default='viewer', description="Access level: 'viewer' or 'editor'")
     relationship_type: Optional[str] = Field(None, description="Relationship type: Spouse/Partner, Child, Parent, Sibling, Financial Advisor")

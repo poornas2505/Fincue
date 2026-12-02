@@ -130,3 +130,59 @@ def _cheap_password_hashing(monkeypatch):
 
     monkeypatch.setattr(security, "_SCRYPT_N", 2 ** 10)
     monkeypatch.setattr(security, "_DUMMY_PASSWORD_HASH", security.hash_password("not a real password"))
+
+
+@pytest.fixture(autouse=True)
+def verification_emails(monkeypatch):
+    """Catch sign-up verification emails instead of sending them.
+
+    Returns the list of (address, link) pairs sent so far in this test. Its
+    ``notices`` attribute lists the addresses told they already have an account.
+    """
+    from app.services.email_service import email_service
+
+    class Sent(list):
+        notices: list
+
+    sent = Sent()
+    sent.notices = []
+
+    def record_notice(to_email, sign_in_url):
+        sent.notices.append(to_email)
+        return True
+
+    def record(to_email, verify_url, valid_hours):
+        sent.append((to_email, verify_url))
+        return True
+
+    monkeypatch.setattr(email_service, "enabled", True)
+    monkeypatch.setattr(email_service, "send_verification_email", record)
+    monkeypatch.setattr(email_service, "send_already_registered_email", record_notice)
+    return sent
+
+
+def link_token(link: str) -> str:
+    """The token carried by a verification link."""
+    from urllib.parse import unquote
+
+    assert "/#verify=" in link
+    return unquote(link.split("#verify=", 1)[1])
+
+
+def sign_up(client, verification_emails, email, password, name="User"):
+    """Sign up and confirm the emailed link, as a real user would.
+
+    Returns the response that carries the tokens. When the sign-up is refused,
+    or no link is sent because the address already has an account, returns the
+    sign-up response instead.
+    """
+    before = len(verification_emails)
+    started = client.post("/auth/register", json={"email": email, "password": password, "name": name})
+    if started.status_code != 200:
+        return started
+    assert started.json() == {"verification_required": True, "email_sent": True}
+    if len(verification_emails) == before:
+        return started
+    to_email, link = verification_emails[-1]
+    assert to_email == email.lower()
+    return client.post("/auth/verify-email", json={"token": link_token(link), "password": password})
