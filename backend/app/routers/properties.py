@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.database import get_db
 from app.errors import log_error_reference
 from app.models import Account, Item, Property, User
+from app.rate_limit import rate_limit
 from app.routers.auth import get_current_user
 from app.services.zillow_service import zillow_service
 
@@ -82,6 +83,11 @@ def _require_owned_account(db: Session, account_id: UUID, user_id: UUID) -> None
         )
 
 
+# Adding or refreshing a property calls the paid Zillow API.
+_zillow_rate_limit = Depends(rate_limit("zillow", 20, 60, per="user"))
+_zillow_refresh_all_rate_limit = Depends(rate_limit("zillow-all", 5, 60, per="user"))
+
+
 @router.get("/", response_model=List[PropertyResponse])
 async def get_properties(
     current_user: User = Depends(get_current_user),
@@ -92,7 +98,7 @@ async def get_properties(
     return properties
 
 
-@router.post("/", response_model=PropertyResponse)
+@router.post("/", response_model=PropertyResponse, dependencies=[_zillow_rate_limit])
 async def create_property(
     property_data: PropertyCreate,
     current_user: User = Depends(get_current_user),
@@ -254,7 +260,7 @@ async def delete_property(
     return {"message": "Property deleted successfully"}
 
 
-@router.post("/{property_id}/refresh")
+@router.post("/{property_id}/refresh", dependencies=[_zillow_rate_limit])
 async def refresh_property(
     property_id: UUID,
     current_user: User = Depends(get_current_user),
@@ -317,7 +323,7 @@ async def refresh_property(
         ) from e
 
 
-@router.post("/refresh-all")
+@router.post("/refresh-all", dependencies=[_zillow_refresh_all_rate_limit])
 async def refresh_all_properties(
     current_user: User = Depends(get_current_user)
 ):

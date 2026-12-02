@@ -9,6 +9,7 @@ interface User {
   email: string
   name: string | null
   tier: 'Basic' | 'Plus' | 'Pro'
+  has_password?: boolean
 }
 
 export default function SettingsPage() {
@@ -18,6 +19,11 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(false)
   const [userLoading, setUserLoading] = useState(true)
   const [userError, setUserError] = useState<string | null>(null)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordSaving, setPasswordSaving] = useState(false)
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   // Drive (commented out – uncomment when enabling Save to Drive)
   // const [driveConnected, setDriveConnected] = useState(false)
   // const [driveLoading, setDriveLoading] = useState(false)
@@ -80,6 +86,31 @@ export default function SettingsPage() {
       console.error('Failed to load connected accounts:', error)
     } finally {
       setConnectionsLoading(false)
+    }
+  }
+
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setPasswordMessage(null)
+    if (newPassword.length < 8) {
+      setPasswordMessage({ type: 'error', text: 'The new password must be at least 8 characters.' })
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ type: 'error', text: 'The new passwords do not match.' })
+      return
+    }
+    setPasswordSaving(true)
+    try {
+      await api.changePassword(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordMessage({ type: 'success', text: 'Password changed. Your other devices have been signed out.' })
+    } catch (error: any) {
+      setPasswordMessage({ type: 'error', text: error.message || 'Could not change the password.' })
+    } finally {
+      setPasswordSaving(false)
     }
   }
 
@@ -245,6 +276,79 @@ export default function SettingsPage() {
                 To change your plan, contact FinCue support.
               </p>
             </div>
+          </div>
+        )}
+        {!userLoading && !userError && user && (
+          <div className="card">
+            <h2 className="text-xl font-semibold mb-4">Password</h2>
+            {user.has_password ? (
+              <form onSubmit={handleChangePassword} className="max-w-sm space-y-3">
+                <p className="text-gray-600">
+                  Changing your password signs you out on every other device.
+                </p>
+                <div>
+                  <label htmlFor="current-password" className="block text-sm font-medium text-gray-700 mb-1">
+                    Current password
+                  </label>
+                  <input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full rounded border border-gray-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-1">
+                    New password
+                  </label>
+                  <input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full rounded border border-gray-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
+                    Confirm new password
+                  </label>
+                  <input
+                    id="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full rounded border border-gray-300 px-3 py-2"
+                  />
+                </div>
+                {passwordMessage && (
+                  <p
+                    role="status"
+                    className={`text-sm ${passwordMessage.type === 'success' ? 'text-green-700' : 'text-red-700'}`}
+                  >
+                    {passwordMessage.text}
+                  </p>
+                )}
+                <button type="submit" disabled={passwordSaving} className="btn-secondary">
+                  {passwordSaving ? 'Saving...' : 'Change password'}
+                </button>
+              </form>
+            ) : (
+              <p className="text-gray-600">
+                This account signs in with Google, so it has no password here.
+              </p>
+            )}
           </div>
         )}
         <div className="card">

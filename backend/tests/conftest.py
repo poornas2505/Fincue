@@ -123,6 +123,16 @@ def _isolated_rate_limiter(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _cheap_password_hashing(monkeypatch):
+    """The real scrypt cost takes a fraction of a second and 128 MB per hash.
+    Tests use a small cost. Tests about the real cost set it back themselves."""
+    from app import security
+
+    monkeypatch.setattr(security, "_SCRYPT_N", 2 ** 10)
+    monkeypatch.setattr(security, "_DUMMY_PASSWORD_HASH", security.hash_password("not a real password"))
+
+
+@pytest.fixture(autouse=True)
 def verification_emails(monkeypatch):
     """Catch sign-up verification emails instead of sending them.
 

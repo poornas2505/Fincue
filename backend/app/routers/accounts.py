@@ -37,6 +37,7 @@ from app.services.account_replacement import (
     preview_replacement,
     review_states_for,
 )
+from app.rate_limit import rate_limit
 from app.routers.auth import get_current_user
 from app.routers.admin import require_admin
 
@@ -80,7 +81,11 @@ def get_finance_review(
     )
 
 
-@router.post("/me/finance-health", response_model=FinanceHealthResponse)
+# Both routes run the local model, which is slow and uses the whole machine.
+_finance_model_rate_limit = Depends(rate_limit("finance-model", 20, 60, per="user"))
+
+
+@router.post("/me/finance-health", response_model=FinanceHealthResponse, dependencies=[_finance_model_rate_limit])
 def get_finance_health(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -89,7 +94,7 @@ def get_finance_health(
     return finance_health_note(db, current_user.id)
 
 
-@router.post("/me/finance-chat", response_model=FinanceChatResponse)
+@router.post("/me/finance-chat", response_model=FinanceChatResponse, dependencies=[_finance_model_rate_limit])
 def post_finance_chat(
     body: FinanceChatRequest,
     current_user: User = Depends(get_current_user),

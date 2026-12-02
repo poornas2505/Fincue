@@ -14,9 +14,9 @@ from app.config import settings
 from app.errors import log_error_reference
 from app.database import get_db
 from app.models import User, email_is
-from app.rate_limit import rate_limit
-from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, RegistrationPending, VerifyEmailRequest, RefreshRequest, LogoutRequest, SignInCodeExchange, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
-from app.security import decode_access_claims, hash_password, verify_password
+from app.rate_limit import check_rate_limit, rate_limit
+from app.schemas import ChangePasswordRequest, UserCreate, UserLogin, UserResponse, TokenResponse, RegistrationPending, VerifyEmailRequest, RefreshRequest, LogoutRequest, SignInCodeExchange, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
+from app.security import decode_access_claims, hash_password, password_needs_rehash, verify_password
 from app.services import email_verification, sessions
 from app.services.google_oauth import google_oauth_service, EmailNotVerifiedError
 from app.services.location_service import location_service
@@ -28,6 +28,12 @@ logger = logging.getLogger(__name__)
 
 # Sign-in and sign-up share one allowance per address, which slows password guessing.
 _auth_rate_limit = Depends(rate_limit("auth", 5, 60))
+# Sign-in attempts allowed per email address, whatever address they come from.
+# This is what slows a guesser who spreads attempts over many addresses.
+LOGIN_ATTEMPTS_PER_EMAIL = 10
+LOGIN_ATTEMPTS_WINDOW_SECONDS = 15 * 60
+# Guesses at the current password by someone holding a stolen access token.
+_password_change_rate_limit = Depends(rate_limit("password-change", 5, 15 * 60, per="user"))
 # Confirming and re-sending a sign-up link have their own allowance, so finishing
 # a sign-up never eats into the sign-in tries.
 _verify_rate_limit = Depends(rate_limit("auth_verify", 5, 60))
@@ -94,6 +100,15 @@ def resend_verification(credentials: UserLogin, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse, dependencies=[_auth_rate_limit])
 def login(credentials: UserLogin, db: Session = Depends(get_db)):
     """Sign in with an email and password. Never creates an account."""
+    # Counted before the password check, and for unknown emails too, so the
+    # answer does not reveal whether the email has an account.
+    check_rate_limit(
+        "login-email",
+        credentials.email.strip().lower(),
+        LOGIN_ATTEMPTS_PER_EMAIL,
+        LOGIN_ATTEMPTS_WINDOW_SECONDS,
+    )
+
     user = db.query(User).filter(email_is(User.email, credentials.email)).first()
 
     # Always run the hash check, and give one answer for every failure, so the
@@ -104,6 +119,10 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail=EMAIL_NOT_VERIFIED)
     if not user or not password_ok or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    if password_needs_rehash(user.password_hash):
+        # Stored with an older, cheaper cost. Saved by the commit in start_session.
+        user.password_hash = hash_password(credentials.password)
 
     return _token_response(user, db)
 
@@ -165,6 +184,33 @@ def logout(
 def get_current_user_info(current_user: User = Depends(get_current_user)):
     """Get current user info."""
     return current_user
+
+
+@router.post("/password", response_model=TokenResponse, dependencies=[_password_change_rate_limit])
+def change_password(
+    body: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Change the password. Needs the current one, and signs out every other device.
+
+    Returns a new token pair for the caller, because the old tokens stop working.
+    Accounts that only sign in with Google have no password to change, and none
+    can be added here: an access token alone must not be enough to add a new
+    way into the account.
+    """
+    if not current_user.password_hash:
+        raise HTTPException(status_code=400, detail="This account signs in with Google and has no password.")
+    # 400 rather than 401: the caller is signed in, and the web client treats
+    # 401 as an expired session.
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if hmac.compare_digest(body.new_password.encode(), body.current_password.encode()):
+        raise HTTPException(status_code=400, detail="The new password must be different from the current one")
+
+    current_user.password_hash = hash_password(body.new_password)
+    sessions.end_all_sessions(db, current_user)
+    return _token_response(current_user, db)
 
 
 # There is deliberately no self-service tier route here. Tiers map to paid
@@ -329,7 +375,11 @@ def update_location(
     return current_user
 
 
-@router.get("/location/zipcode/{zipcode}")
+# Each lookup is a paid OpenAI call.
+_zipcode_rate_limit = Depends(rate_limit("zipcode", 20, 60, per="user"))
+
+
+@router.get("/location/zipcode/{zipcode}", dependencies=[_zipcode_rate_limit])
 def lookup_location_from_zipcode(
     zipcode: str,
     current_user: User = Depends(get_current_user)

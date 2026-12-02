@@ -6,10 +6,10 @@ What FinCue does to protect financial data, where each protection lives in the c
 
 Read this list before you run FinCue for anyone other than yourself.
 
-- **Rate limiting covers only sign-in, sign-up, sync and the Plaid webhook.** Chat, property lookups, invitations and every other endpoint are not limited.
+- **Rate limiting covers the routes in the table below, not every endpoint.** Sign-in, password change, sync, the Plaid webhook and the routes that call a paid or slow service are limited. Ordinary read and write routes are not.
 - **Sign-up links are written to the backend log when SMTP is not set.** Anyone who can read that log can see them. A link still does nothing without the sign-up password.
 - **Password accounts created before sign-up required a confirmed email are not re-checked.** They keep signing in. Their password is removed the first time Google sign-in links to them. An account that was already linked to Google before this change keeps whatever password it had.
-- **No password reset by email, and no two-factor sign-in.** An operator resets a password with `backend/scripts/set_password.py`.
+- **No password reset by email, and no two-factor sign-in.** A signed-in user can change their password in Settings. Someone who has forgotten theirs needs an operator to run `backend/scripts/set_password.py`.
 - **Sessions are held in browser storage, not HttpOnly cookies.** Script running in the page could read the tokens. The content security policy reduces that risk but does not remove it.
 - **HTTPS is not on by default.** A default start serves plain HTTP on this computer only. Sharing on a network should use `FINCUE_HTTPS=1`.
 - **Only Plaid access tokens are encrypted in the database.** Transactions, balances, emails and names are stored as plain rows. Turn on disk or database encryption on the host.
@@ -23,7 +23,9 @@ Code: `backend/app/routers/auth.py`, `backend/app/security.py`, `backend/app/ser
 
 There are two ways to sign in.
 
-**Email and password.** `POST /auth/register` and `POST /auth/login`. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash. A wrong password, an unknown address and a deactivated account all return the same 401. Signing in never creates an account.
+**Email and password.** `POST /auth/register` and `POST /auth/login`. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash (N=2^17, r=8, p=1, about 128 MB and a third of a second per check). The cost is stored with each hash, so hashes made with an older cost keep working and are replaced at the owner's next sign-in. A wrong password, an unknown address and a deactivated account all return the same 401. Signing in never creates an account.
+
+`POST /auth/password` changes the password. It needs the current password, signs out every other device, and returns new tokens for the caller. An account that only signs in with Google has no password and cannot add one there, so a stolen access token is not enough to add a second way in.
 
 **Sign-up needs a confirmed email.** `POST /auth/register` signs nobody in and creates no account. It stores a pending sign-up and emails a single-use link that is valid for 24 hours (only a hash of the link token is stored). `POST /auth/verify-email` takes the token from the link together with the sign-up password, creates the account and signs it in. Because the password is required, the owner of an address cannot activate a stranger's sign-up by clicking the link, and a stranger's sign-up cannot block the owner's own. `POST /auth/verify-email/resend` sends a fresh link. Until the link is confirmed, sign-in answers 403 to the right password and the usual 401 to anything else. Sign-up answers the same way whether or not the address already has an account; the owner of an existing account gets an email saying so instead of a link. Without SMTP settings the link is written to the backend log.
 
@@ -83,11 +85,22 @@ Code: `backend/app/rate_limit.py`.
 | Routes | Limit |
 |---|---|
 | `POST /auth/login`, `POST /auth/register` | 5 per minute per client address, shared between the two |
+| `POST /auth/login` | Also 10 per 15 minutes per email address, from any client address |
+| `POST /auth/password` | 5 per 15 minutes per user |
+| `POST /me/finance-chat`, `POST /me/finance-health` | 20 per minute per user, shared between the two |
+| `POST /properties/`, `POST /properties/{id}/refresh` | 20 per minute per user, shared between the two |
+| `POST /properties/refresh-all` | 5 per minute per user |
+| `POST /collaborators` (send an invitation) | 10 per hour per user |
+| `GET /auth/location/zipcode/{zipcode}` | 20 per minute per user |
 | `POST /auth/verify-email`, `POST /auth/verify-email/resend` | 5 per minute per client address, shared between the two |
 | Sync routes | 10 per minute per user |
 | `POST /webhooks/plaid` | 120 per minute per client address |
 
 Counts are kept in Redis. If Redis is unreachable, each API process counts by itself, so the limits stay on. `RATE_LIMIT_ENABLED=false` turns them off. `backfill_days` on a sync request is capped at 730.
+
+The per-email sign-in limit counts every attempt, right or wrong, so someone who keeps guessing at an address can keep its owner out of password sign-in for up to 15 minutes at a time. Google sign-in is not affected.
+
+The client address is the one the connection came from. `scripts/lan-https-proxy.js` passes the real address of each computer on the network in `X-Forwarded-For` and overwrites any value the caller sent, and uvicorn accepts that header only from this machine. If you put another reverse proxy in front of the API, it must overwrite the header too.
 
 ## Network exposure
 
