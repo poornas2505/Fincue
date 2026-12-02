@@ -9,6 +9,22 @@ FinCue is an MVP personal finance platform that:
 - Prevents duplicate accounts with smart validation
 - Exports data to CSV
 
+## Screenshots
+
+These use synthetic demo data from `backend/scripts/seed_demo_data.py`. Every name, account and amount is made up.
+
+| Overview | Accounts |
+|---|---|
+| ![Overview with totals, the hourly finance note and cashflow](docs/screenshots/overview.png) | ![Linked bank, card, mortgage and brokerage accounts](docs/screenshots/accounts.png) |
+| **Activity** | **Cashflow** |
+| ![Transactions with in-store and online tags and locations](docs/screenshots/activity.png) | ![Money flow from income to spending categories](docs/screenshots/insights-cashflow.png) |
+| **Trips** | **Subscriptions** |
+| ![Tracked trips and detected travel expenses](docs/screenshots/insights-trips.png) | ![Detected recurring charges with next expected dates](docs/screenshots/insights-subscriptions.png) |
+| **Investments** | **Properties** |
+| ![Brokerage holdings with live prices and gain or loss](docs/screenshots/investments.png) | ![Home value, equity against the linked mortgage, and appreciation](docs/screenshots/properties.png) |
+
+To see the app with the same data, run `python scripts/seed_demo_data.py` from `backend/` against a local database and sign in as `demo@example.com` with the password `fincue-demo-2026`.
+
 ## Not implemented yet
 
 FinCue is an MVP. Before running it for anyone other than yourself, know what it does not do yet:
