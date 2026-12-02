@@ -28,7 +28,7 @@ jobs:
       PLAID_CLIENT_ID: ci-placeholder
       PLAID_SECRET: ci-placeholder
       ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
-      JWT_SECRET: ci-placeholder-0123456789-0123456789-0123456789
+      JWT_SECRET: placeholder-placeholder-placeholder # not a secret. gitleaks:allow
     steps:
       - uses: actions/checkout@v4
 

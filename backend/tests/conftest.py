@@ -5,7 +5,7 @@ import os
 os.environ.setdefault("PLAID_CLIENT_ID", "test-placeholder")
 os.environ.setdefault("PLAID_SECRET", "test-placeholder")
 os.environ.setdefault("ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=")
-os.environ.setdefault("JWT_SECRET", "test-placeholder-0123456789-0123456789-0123456789")
+os.environ.setdefault("JWT_SECRET", "placeholder-placeholder-placeholder")  # not a secret. gitleaks:allow
 
 import pytest
 from fastapi.testclient import TestClient
