@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BeeWise - Smart Personal Finance Management</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #111827;
+            background: #f9fafb;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        
+        /* Header */
+        header {
+            background: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+        
+        .nav-links a {
+            color: #6b7280;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+            position: relative;
+            padding: 0.25rem 0;
+        }
+        
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: #111827;
+            transition: width 0.3s ease;
+        }
+        
+        .nav-links a:hover {
+            color: #111827;
+        }
+        
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+        
+        /* Hero Section */
+        .hero {
+            background: linear-gradient(to bottom, #ffffff 0%, #f9fafb 100%);
+            padding: 5rem 0;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(17, 24, 39, 0.03) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: float 20s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+        
+        .hero h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            color: #111827;
+            letter-spacing: -0.02em;
+        }
+        
+        .hero p {
+            font-size: 1.25rem;
+            margin-bottom: 2.5rem;
+            color: #6b7280;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            line-height: 1.7;
+        }
+        
+        .cta-button {
+            display: inline-block;
+            background: #111827;
+            color: white;
+            padding: 0.875rem 2rem;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .cta-button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .cta-button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .cta-button:hover {
+            background: #1f2937;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+        }
+        
+        .cta-button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        /* Card Style (matching app) */
+        .card {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 1.5rem;
+        }
+        
+        /* Features Section */
+        .features {
+            padding: 5rem 0;
+            background: #f9fafb;
+        }
+        
+        .section-title {
+            text-align: center;
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin-bottom: 3rem;
+            color: #111827;
+            letter-spacing: -0.02em;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .feature-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid #e5e7eb;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #111827, #374151);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+        
+        .feature-card:hover::before {
+            transform: scaleX(1);
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.12);
+            border-color: #d1d5db;
+        }
+        
+        .feature-icon {
+            transition: transform 0.3s ease;
+        }
+        
+        .feature-card:hover .feature-icon {
+            transform: scale(1.1) rotate(5deg);
+        }
+        
+        
+        .feature-card h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #111827;
+        }
+        
+        .feature-card p {
+            color: #6b7280;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+        
+        /* Feature Showcase Styles - Matching Actual App */
+        .feature-showcase {
+            margin-bottom: 5rem;
+        }
+        
+        .feature-showcase:last-child {
+            margin-bottom: 0;
+        }
+        
+        .feature-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        
+        .feature-header h3 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.75rem;
+        }
+        
+        .feature-header p {
+            font-size: 1.125rem;
+            color: #6b7280;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .app-preview {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .app-preview-header {
+            background: #f9fafb;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .app-preview-title {
+            font-weight: 600;
+            color: #111827;
+            font-size: 1rem;
+        }
+        
+        .app-preview-content {
+            padding: 2rem;
+        }
+        
+        /* Account Cards - Matching Actual App */
+        .accounts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .account-card-preview {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            transition: all 0.2s;
+        }
+        
+        .account-card-preview:hover {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-color: #d1d5db;
+        }
+        
+        .account-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 1rem;
+        }
+        
+        .account-name {
+            font-weight: 600;
+            color: #111827;
+            font-size: 1rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .account-mask {
+            font-size: 0.875rem;
+            color: #6b7280;
+        }
+        
+        .account-balance {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.5rem;
+        }
+        
+        .account-type {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            background: #f3f4f6;
+            color: #374151;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-top: 0.5rem;
+        }
+        
+        /* Overview Dashboard - Matching Actual App */
+        .overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .overview-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .overview-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+        }
+        
+        .overview-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #111827;
+        }
+        
+        .cashflow-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .cashflow-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .cashflow-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: #111827;
+            margin-bottom: 1rem;
+        }
+        
+        .cashflow-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        
+        .cashflow-item:last-child {
+            border-bottom: none;
+            border-top: 1px solid #e5e7eb;
+            margin-top: 0.5rem;
+            padding-top: 1rem;
+            font-weight: 600;
+        }
+        
+        .cashflow-label {
+            color: #6b7280;
+        }
+        
+        .cashflow-amount {
+            font-weight: 600;
+        }
+        
+        .cashflow-amount.positive {
+            color: #059669;
+        }
+        
+        .cashflow-amount.negative {
+            color: #dc2626;
+        }
+        
+        /* Chart Preview - Matching Actual App */
+        .chart-preview {
+            background: #f9fafb;
+            border-radius: 0.5rem;
+            padding: 2rem;
+            min-height: 350px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .trend-chart {
+            width: 100%;
+            height: 250px;
+            position: relative;
+            margin: 1rem 0;
+        }
+        
+        .trend-line-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding: 0 1rem;
+        }
+        
+        .trend-month {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            position: relative;
+            margin: 0 0.5rem;
+        }
+        
+        .trend-bars {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 100%;
+            gap: 0.25rem;
+            position: relative;
+        }
+        
+        .trend-bar {
+            width: 80%;
+            border-radius: 0.25rem;
+            position: relative;
+            transition: transform 0.3s ease;
+            min-height: 8px;
+        }
+        
+        .trend-bar:hover {
+            transform: scaleX(1.1);
+        }
+        
+        .trend-bar.restaurant {
+            background: linear-gradient(to top, #ef4444, #dc2626);
+        }
+        
+        .trend-bar.groceries {
+            background: linear-gradient(to top, #10b981, #059669);
+        }
+        
+        .trend-value {
+            position: absolute;
+            top: -1.25rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #111827;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .trend-month:hover .trend-value {
+            opacity: 1;
+        }
+        
+        .trend-month-label {
+            position: absolute;
+            bottom: -2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: #6b7280;
+            font-weight: 500;
+        }
+        
+        .trend-legend {
+            display: flex;
+            flex-direction: row;
+            gap: 2rem;
+        }
+        
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 0.25rem;
+        }
+        
+        .legend-color.restaurant {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+        
+        .legend-color.groceries {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+        
+        .legend-text {
+            font-size: 0.875rem;
+            color: #374151;
+            font-weight: 500;
+        }
+        
+        .trend-insight {
+            background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+            border: 1px solid #10b981;
+            border-radius: 0.5rem;
+            padding: 1rem 1.5rem;
+            margin-top: 3rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .trend-insight-icon {
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+        
+        .trend-insight-text {
+            flex: 1;
+        }
+        
+        .trend-insight-title {
+            font-weight: 600;
+            color: #065f46;
+            font-size: 0.95rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .trend-insight-desc {
+            font-size: 0.875rem;
+            color: #047857;
+        }
+        
+        .property-tax-alert {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+            border: 1px solid #ef4444;
+            border-radius: 0.5rem;
+            padding: 1.25rem 1.5rem;
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+        
+        .property-tax-alert-icon {
+            font-size: 1.5rem;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+        
+        .property-tax-alert-content {
+            flex: 1;
+        }
+        
+        .property-tax-alert-title {
+            font-weight: 600;
+            color: #991b1b;
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .property-tax-alert-details {
+            font-size: 0.875rem;
+            color: #7f1d1d;
+            line-height: 1.5;
+        }
+        
+        .property-tax-alert-amount {
+            font-weight: 700;
+            font-size: 1.125rem;
+            color: #991b1b;
+        }
+        
+        .property-tax-alert-date {
+            font-weight: 600;
+        }
+        
+        .insights-breakdown {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        
+        .breakdown-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f9fafb;
+            border-radius: 0.5rem;
+        }
+        
+        .breakdown-bar {
+            width: 4px;
+            height: 48px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        
+        .breakdown-info {
+            flex: 1;
+        }
+        
+        .breakdown-name {
+            font-weight: 600;
+            color: #111827;
+            font-size: 0.95rem;
+        }
+        
+        .breakdown-amount {
+            font-weight: 700;
+            color: #111827;
+            font-size: 1.125rem;
+            margin-top: 0.25rem;
+        }
+        
+        /* How It Works */
+        .how-it-works {
+            padding: 5rem 0;
+            background: white;
+        }
+        
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+        
+        .step {
+            text-align: center;
+            padding: 1.5rem;
+        }
+        
+        .step-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            background: #111827;
+            color: white;
+            border-radius: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .step:hover .step-number {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 8px 16px rgba(17, 24, 39, 0.3);
+        }
+        
+        .step h3 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #111827;
+        }
+        
+        .step p {
+            color: #6b7280;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+        
+        /* Pricing/Tiers */
+        .pricing {
+            padding: 5rem 0;
+            background: #f9fafb;
+        }
+        
+        .pricing-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+        
+        .pricing-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid #e5e7eb;
+            position: relative;
+        }
+        
+        .pricing-card.featured {
+            border: 2px solid #111827;
+            transform: scale(1.02);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.12);
+        }
+        
+        .pricing-card.featured::before {
+            content: 'Most Popular';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #111827;
+            color: white;
+            padding: 0.25rem 1rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .pricing-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+            border-color: #9ca3af;
+        }
+        
+        .pricing-card.featured:hover {
+            transform: scale(1.02) translateY(-4px);
+            box-shadow: 0 16px 32px rgba(0,0,0,0.2);
+        }
+        
+        .pricing-card h3 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #111827;
+        }
+        
+        .pricing-card .price {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #111827;
+            margin: 1rem 0;
+            letter-spacing: -0.02em;
+        }
+        
+        .pricing-card .price-subtext {
+            color: #6b7280;
+            font-size: 0.875rem;
+            margin-bottom: 2rem;
+        }
+        
+        .pricing-features {
+            list-style: none;
+            text-align: left;
+            margin-bottom: 2rem;
+        }
+        
+        .pricing-features li {
+            padding: 0.625rem 0;
+            color: #374151;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .pricing-features li:before {
+            content: "✓";
+            color: #111827;
+            font-weight: 700;
+            margin-right: 0.75rem;
+            font-size: 1.125rem;
+        }
+        
+        .pricing-button {
+            display: inline-block;
+            width: 100%;
+            padding: 0.75rem 1.5rem;
+            background: #111827;
+            color: white;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .pricing-button::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .pricing-button:hover::after {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .pricing-button:hover {
+            background: #1f2937;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .pricing-button.secondary {
+            background: #f3f4f6;
+            color: #111827;
+        }
+        
+        .pricing-button.secondary:hover {
+            background: #e5e7eb;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        /* Footer */
+        footer {
+            background: #111827;
+            color: #d1d5db;
+            padding: 4rem 0 2rem;
+        }
+        
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 3rem;
+            margin-bottom: 3rem;
+        }
+        
+        .footer-section h4 {
+            margin-bottom: 1rem;
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .footer-section p {
+            color: #9ca3af;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+        
+        .footer-section ul {
+            list-style: none;
+        }
+        
+        .footer-section ul li {
+            margin-bottom: 0.625rem;
+        }
+        
+        .footer-section a {
+            color: #9ca3af;
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+        
+        .footer-section a {
+            transition: all 0.2s ease;
+        }
+        
+        .footer-section a:hover {
+            color: white;
+            padding-left: 4px;
+        }
+        
+        .footer-bottom {
+            border-top: 1px solid #374151;
+            padding-top: 2rem;
+            margin-top: 2rem;
+            text-align: center;
+            color: #6b7280;
+            font-size: 0.875rem;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+            
+            .hero p {
+                font-size: 1.125rem;
+            }
+            
+            .nav-links {
+                gap: 1.5rem;
+                font-size: 0.875rem;
+            }
+            
+            .section-title {
+                font-size: 2rem;
+            }
+            
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .pricing-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .pricing-card.featured {
+                transform: scale(1);
+            }
+            
+            .steps {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="container">
+            <nav>
+                <div class="logo">🐝 BeeWise</div>
+                <ul class="nav-links">
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#how-it-works">How It Works</a></li>
+                    <li><a href="#pricing">Pricing</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>Take Control of Your Financial Future</h1>
+            <p>BeeWise is your all-in-one personal finance platform that provides a holistic view of all your accounts in one place. Connect your bank accounts, credit cards, and investments to track spending, monitor cashflow, analyze trends, and get actionable insights that help you make smarter financial decisions.</p>
+            <a href="#contact" class="cta-button">Get Started Today</a>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features" id="features">
+        <div class="container">
+            <h2 class="section-title">Powerful Features for Modern Finance</h2>
+            
+            <!-- Account Integration Feature -->
+            <div class="feature-showcase">
+                <div class="feature-header">
+                    <h3>Bank Account Integration</h3>
+                    <p>Securely connect all your bank accounts, credit cards, and investment accounts through Plaid. Real-time sync keeps your data up to date automatically.</p>
+                </div>
+                <div class="app-preview">
+                    <div class="app-preview-header">
+                        <span>🐝</span>
+                        <span class="app-preview-title">Accounts</span>
+                    </div>
+                    <div class="app-preview-content">
+                        <div class="accounts-grid">
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">Chase Total Checking</div>
+                                        <div class="account-mask">...1234</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$9,880.00</div>
+                                <div class="account-type">depository</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">Wells Fargo Credit Card</div>
+                                        <div class="account-mask">...5678</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$2,341.20</div>
+                                <div class="account-type">credit</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">Fidelity Investments</div>
+                                        <div class="account-mask">...9012</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$156,789.45</div>
+                                <div class="account-type">investment</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">Vanguard 401(k)</div>
+                                        <div class="account-mask">...3456</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$89,234.12</div>
+                                <div class="account-type">investment</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Financial Overview Feature -->
+            <div class="feature-showcase">
+                <div class="feature-header">
+                    <h3>Financial Overview & Insights</h3>
+                    <p>Get a complete picture of your financial health with real-time balances, cashflow analysis, and net worth tracking.</p>
+                </div>
+                <div class="app-preview">
+                    <div class="app-preview-header">
+                        <span>🐝</span>
+                        <span class="app-preview-title">Overview</span>
+                    </div>
+                    <div class="app-preview-content">
+                        <div class="overview-grid">
+                            <div class="overview-card">
+                                <div class="overview-label">Total Cash</div>
+                                <div class="overview-value">$9,880</div>
+                            </div>
+                            <div class="overview-card">
+                                <div class="overview-label">Total Investments</div>
+                                <div class="overview-value">$246,024</div>
+                            </div>
+                            <div class="overview-card">
+                                <div class="overview-label">Net Worth</div>
+                                <div class="overview-value">$256,024</div>
+                            </div>
+                        </div>
+                        <div class="cashflow-section">
+                            <div class="cashflow-card">
+                                <div class="cashflow-title">30-Day Cashflow</div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Income</span>
+                                    <span class="cashflow-amount positive">$8,450.00</span>
+                                </div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Expenses</span>
+                                    <span class="cashflow-amount negative">$5,230.50</span>
+                                </div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Net</span>
+                                    <span class="cashflow-amount positive">$3,219.50</span>
+                                </div>
+                            </div>
+                            <div class="cashflow-card">
+                                <div class="cashflow-title">90-Day Cashflow</div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Income</span>
+                                    <span class="cashflow-amount positive">$25,350.00</span>
+                                </div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Expenses</span>
+                                    <span class="cashflow-amount negative">$15,691.50</span>
+                                </div>
+                                <div class="cashflow-item">
+                                    <span class="cashflow-label">Net</span>
+                                    <span class="cashflow-amount positive">$9,658.50</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Investment Tracking Feature -->
+            <div class="feature-showcase">
+                <div class="feature-header">
+                    <h3>Investment Tracking</h3>
+                    <p>Track all your investments in one place - stocks, bonds, mutual funds, 401(k), IRAs, and more. Monitor holdings and performance metrics.</p>
+                </div>
+                <div class="app-preview">
+                    <div class="app-preview-header">
+                        <span>🐝</span>
+                        <span class="app-preview-title">Investments</span>
+                    </div>
+                    <div class="app-preview-content">
+                        <div class="accounts-grid">
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">AAPL - Apple Inc.</div>
+                                        <div class="account-mask">50 shares</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$8,750.00</div>
+                                <div class="account-type" style="background: #dcfce7; color: #166534;">+$1,250.00 (16.7%)</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">MSFT - Microsoft Corp.</div>
+                                        <div class="account-mask">30 shares</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$11,340.00</div>
+                                <div class="account-type" style="background: #dcfce7; color: #166534;">+$890.00 (8.5%)</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">S&P 500 Index Fund</div>
+                                        <div class="account-mask">Vanguard VFIAX</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$87,450.50</div>
+                                <div class="account-type" style="background: #dcfce7; color: #166534;">+$5,230.50 (6.4%)</div>
+                            </div>
+                            <div class="account-card-preview">
+                                <div class="account-header">
+                                    <div>
+                                        <div class="account-name">401(k) Portfolio</div>
+                                        <div class="account-mask">Vanguard Target 2050</div>
+                                    </div>
+                                </div>
+                                <div class="account-balance">$138,483.95</div>
+                                <div class="account-type" style="background: #dcfce7; color: #166534;">+$12,450.95 (9.9%)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Spending Analysis Feature -->
+            <div class="feature-showcase">
+                <div class="feature-header">
+                    <h3>Spending Analysis & Insights</h3>
+                    <p>Understand where your money goes with detailed category breakdowns, monthly trends, and subscription tracking.</p>
+                </div>
+                <div class="app-preview">
+                    <div class="app-preview-header">
+                        <span>🐝</span>
+                        <span class="app-preview-title">Insights</span>
+                    </div>
+                    <div class="app-preview-content">
+                        <div class="chart-preview">
+                            <div class="chart-header">
+                                <h4 style="font-size: 1rem; font-weight: 600; color: #111827; margin: 0;">Health Spend Trend</h4>
+                                <div class="trend-legend">
+                                    <div class="legend-item">
+                                        <div class="legend-color restaurant"></div>
+                                        <span class="legend-text">Restaurants</span>
+                                    </div>
+                                    <div class="legend-item">
+                                        <div class="legend-color groceries"></div>
+                                        <span class="legend-text">Groceries</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="trend-chart">
+                                <div class="trend-line-container">
+                                    <!-- Month 1: July -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 85%;">
+                                                <span class="trend-value">$680</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 45%;">
+                                                <span class="trend-value">$320</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Jul 2025</div>
+                                    </div>
+                                    <!-- Month 2: August -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 78%;">
+                                                <span class="trend-value">$620</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 52%;">
+                                                <span class="trend-value">$380</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Aug 2025</div>
+                                    </div>
+                                    <!-- Month 3: September -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 70%;">
+                                                <span class="trend-value">$560</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 58%;">
+                                                <span class="trend-value">$420</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Sep 2025</div>
+                                    </div>
+                                    <!-- Month 4: October -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 62%;">
+                                                <span class="trend-value">$500</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 65%;">
+                                                <span class="trend-value">$460</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Oct 2025</div>
+                                    </div>
+                                    <!-- Month 5: November -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 55%;">
+                                                <span class="trend-value">$440</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 72%;">
+                                                <span class="trend-value">$510</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Nov 2025</div>
+                                    </div>
+                                    <!-- Month 6: December -->
+                                    <div class="trend-month">
+                                        <div class="trend-bars">
+                                            <div class="trend-bar restaurant" style="height: 48%;">
+                                                <span class="trend-value">$390</span>
+                                            </div>
+                                            <div class="trend-bar groceries" style="height: 80%;">
+                                                <span class="trend-value">$560</span>
+                                            </div>
+                                        </div>
+                                        <div class="trend-month-label">Dec 2025</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="trend-insight">
+                                <div class="trend-insight-icon">🌱</div>
+                                <div class="trend-insight-text">
+                                    <div class="trend-insight-title">Healthy Habits Trend Detected!</div>
+                                    <div class="trend-insight-desc">Your restaurant spending decreased by 43% while grocery spending increased by 35% over the last 6 months. You're cooking more at home!</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="trend-insight">
+                            <div class="trend-insight-icon">🎉</div>
+                            <div class="trend-insight-text">
+                                <div class="trend-insight-title">Great Job on Credit Card Management!</div>
+                                <div class="trend-insight-desc">Your credit card bills have consistently decreased over the last 6 months. Keep up the excellent financial discipline!</div>
+                            </div>
+                        </div>
+                        <div class="property-tax-alert">
+                            <div class="property-tax-alert-icon">⚠️</div>
+                            <div class="property-tax-alert-content">
+                                <div class="property-tax-alert-title">Property Tax Payment Due</div>
+                                <div class="property-tax-alert-details">
+                                    Your Property Tax of <span class="property-tax-alert-amount">$13,480</span> is due in <span class="property-tax-alert-date">9 days (January 10th)</span>, and you do not have sufficient balance in your account.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="how-it-works" id="how-it-works">
+        <div class="container">
+            <h2 class="section-title">How It Works</h2>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h3>Connect Your Accounts</h3>
+                    <p>Link your bank, credit card, and investment accounts securely through our integration with Plaid.</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h3>Automatic Syncing</h3>
+                    <p>Your transactions and balances sync automatically. No manual entry required - it all happens in the background.</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h3>Get Insights</h3>
+                    <p>View your financial overview, track spending patterns, analyze investments, and discover opportunities to improve your financial health.</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <h3>Make Better Decisions</h3>
+                    <p>Use data-driven insights to budget better, save more, and achieve your financial goals faster.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="pricing" id="pricing">
+        <div class="container">
+            <h2 class="section-title">Choose Your Plan</h2>
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <h3>Basic</h3>
+                    <div class="price">Free</div>
+                    <div class="price-subtext">Perfect for getting started</div>
+                    <ul class="pricing-features">
+                        <li>Last 3 months of transaction history</li>
+                        <li>Account connections</li>
+                        <li>Basic spending insights</li>
+                        <li>Transaction tracking</li>
+                        <li>CSV exports</li>
+                    </ul>
+                    <a href="#contact" class="pricing-button secondary">Get Started</a>
+                </div>
+                <div class="pricing-card">
+                    <h3>Plus</h3>
+                    <div class="price">$5<span style="font-size: 1.25rem; font-weight: 500;">/mo</span></div>
+                    <div class="price-subtext">Great for most users</div>
+                    <ul class="pricing-features">
+                        <li>Last 3 months of transaction history</li>
+                        <li>All Basic features</li>
+                        <li>Advanced insights</li>
+                        <li>Category breakdowns</li>
+                        <li>Priority support</li>
+                    </ul>
+                    <a href="#contact" class="pricing-button">Get Started</a>
+                </div>
+                <div class="pricing-card">
+                    <h3>Pro</h3>
+                    <div class="price">$19<span style="font-size: 1.25rem; font-weight: 500;">/mo</span></div>
+                    <div class="price-subtext">For power users</div>
+                    <ul class="pricing-features">
+                        <li>Full transaction history (2+ years)</li>
+                        <li>All Plus features</li>
+                        <li>Complete financial analytics</li>
+                        <li>Investment tracking</li>
+                        <li>Property management</li>
+                        <li>Premium support</li>
+                    </ul>
+                    <a href="#contact" class="pricing-button secondary">Get Started</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer id="contact">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>BeeWise</h4>
+                    <p>Your intelligent personal finance companion. Take control of your financial future with powerful insights and easy-to-use tools.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Features</h4>
+                    <ul>
+                        <li><a href="#features">Account Integration</a></li>
+                        <li><a href="#features">Financial Insights</a></li>
+                        <li><a href="#features">Investment Tracking</a></li>
+                        <li><a href="#features">Spending Analysis</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Company</h4>
+                    <ul>
+                        <li><a href="#how-it-works">How It Works</a></li>
+                        <li><a href="#pricing">Pricing</a></li>
+                        <li><a href="#">Security</a></li>
+                        <li><a href="#">Privacy Policy</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Contact</h4>
+                    <ul>
+                        <li>Email: support@beewise.app</li>
+                        <li>Follow us on social media</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 BeeWise. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+    
+    <script>
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+        
+        // Fade in animation on scroll
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+        
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, observerOptions);
+        
+        // Observe feature showcases and steps
+        document.addEventListener('DOMContentLoaded', () => {
+            const elements = document.querySelectorAll('.feature-showcase, .step, .pricing-card');
+            elements.forEach((element, index) => {
+                element.style.opacity = '0';
+                element.style.transform = 'translateY(20px)';
+                element.style.transition = `opacity 0.6s ease ${index * 0.1}s, transform 0.6s ease ${index * 0.1}s`;
+                observer.observe(element);
+            });
+        });
+    </script>
+</body>
+</html>

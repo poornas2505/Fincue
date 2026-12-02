@@ -1,0 +1,143 @@
+# BeeWise 🐝
+
+Personal finance application with Plaid integration for tracking bank accounts and investments.
+
+BeeWise is an MVP personal finance platform that:
+- Connects bank and brokerage accounts via Plaid
+- Syncs transactions and investment holdings
+- Provides cashflow insights, runway calculations, and spending analysis
+- Prevents duplicate accounts with smart validation
+- Exports data to CSV
+
+## Quick start
+
+You need Python 3.11+, Node.js 18+, PostgreSQL 14+, Redis, and a free [Plaid](https://dashboard.plaid.com/signup) sandbox account.
+
+```bash
+# Backend
+cd backend
+pip install -r requirements.txt
+createdb beewise
+cp .env.example .env
+python3 scripts/generate_keys.py     # paste the two keys, and your Plaid keys, into .env
+alembic upgrade head
+uvicorn app.main:app --reload
+
+# Frontend (new terminal)
+cd frontend
+npm install
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+npm run dev
+```
+
+Open http://localhost:3000, click **Connect Account**, and sign in to the Plaid sandbox with `user_good` / `pass_good`.
+
+Once everything is installed, `./start.sh` and `./stop.sh` start and stop all services, and `./dev.sh` runs them with auto-reload.
+
+The full walkthrough, including Docker, the Celery worker, the admin app and troubleshooting, is in **[docs/setup.md](docs/setup.md)**.
+
+## Documentation
+
+| Topic | Guide |
+|---|---|
+| Local setup and troubleshooting | [docs/setup.md](docs/setup.md) |
+| Helper scripts | [docs/scripts.md](docs/scripts.md) |
+| Manual test scenarios | [docs/testing.md](docs/testing.md) |
+| Sign in with Google | [docs/google-oauth.md](docs/google-oauth.md) |
+| OAuth bank connections (Plaid) | [docs/plaid-oauth.md](docs/plaid-oauth.md) |
+| Invitation emails | [docs/email.md](docs/email.md), [docs/email-production.md](docs/email-production.md) |
+| Transaction categorization | [docs/categorization.md](docs/categorization.md) |
+| Architecture and database schema | [docs/architecture.md](docs/architecture.md) |
+| Security | [docs/security.md](docs/security.md) |
+| Deployment | [docs/deployment.md](docs/deployment.md) |
+| Admin app | [admin-frontend/README.md](admin-frontend/README.md) |
+
+## Project layout
+
+```
+beewise/
+├── backend/          # FastAPI API, Celery workers, Alembic migrations
+├── frontend/         # Next.js consumer app (port 3000)
+├── admin-frontend/   # Next.js admin dashboard (port 3001)
+├── app_setup/        # Small GUI that writes Google OAuth settings to backend/.env
+├── docs/             # Guides
+└── site/             # Static landing page
+```
+
+- **Backend**: FastAPI, PostgreSQL with SQLAlchemy, the official Plaid Python SDK, and Celery with Redis and Celery Beat for periodic sync
+- **Frontends**: Next.js 14 (App Router), TypeScript, Tailwind CSS, react-plaid-link
+- **API docs**: with the backend running, Swagger UI is at http://localhost:8000/docs and ReDoc at http://localhost:8000/redoc
+
+## Features
+
+### Core Features (Implemented)
+- ✅ Link accounts via Plaid (all account types: depository, credit, loan, investment)
+- ✅ Automatic transaction and investment syncing (every 2 hours via Celery Beat)
+- ✅ Webhook-based real-time syncing
+- ✅ Investment holdings & transactions sync
+- ✅ Property management with Zillow integration and equity calculation
+- ✅ Cashflow insights, runway calculations, spending analysis
+- ✅ CSV exports (transactions, holdings, investment transactions)
+- ✅ User tier system (Basic, Plus, Pro) with tier-based transaction history limits
+- ✅ Admin dashboard for user and tier management
+- ✅ Per-user encryption for enhanced security
+- ✅ Account reconnection flow for expired tokens
+
+### User Tiers
+- **Basic**: Free tier with last 3 months of transaction history
+- **Plus**: $9.99/month with last 3 months of transaction history + priority support
+- **Pro**: $19.99/month with full transaction history + all features
+
+### Future Enhancements
+- Recurring transaction detection
+- Alerts (low balance, large transactions)
+- Advanced P/L calculations
+- Multi-currency support
+- Mobile apps
+
+## Security
+
+- **Per-user encryption**: Plaid access tokens are encrypted with PBKDF2-derived keys, unique per user
+- **JWT authentication**: every data endpoint requires a signed token, and queries are filtered by the signed-in user
+- **Secrets in the environment**: no keys ship with the code; `backend/.env` is gitignored
+
+Plaid webhook signature verification and API rate limiting are not implemented yet. Add both before a public deployment. Details are in [docs/security.md](docs/security.md).
+
+## Configuration and API keys
+
+BeeWise does not ship with any API keys. You bring your own: copy the example file and fill in your values. `backend/.env` is gitignored, so your keys stay on your machine.
+
+```bash
+cd backend
+cp .env.example .env
+python3 scripts/generate_keys.py   # prints ENCRYPTION_KEY and JWT_SECRET to paste into .env
+```
+
+| Variable | Required | Used for | Where to get it |
+|---|---|---|---|
+| `PLAID_CLIENT_ID`, `PLAID_SECRET` | Yes | Linking bank and investment accounts | [Plaid dashboard](https://dashboard.plaid.com/developers/keys) (sandbox is free) |
+| `ENCRYPTION_KEY` | Yes | Encrypting stored Plaid tokens | `python3 scripts/generate_keys.py` |
+| `JWT_SECRET` | Yes | Signing login tokens | `python3 scripts/generate_keys.py` |
+| `OPENAI_API_KEY` | No | AI transaction categorization | [OpenAI API keys](https://platform.openai.com/api-keys) |
+| `POLYGON_API_KEY` | No | Live stock prices | [Polygon.io](https://polygon.io/dashboard/api-keys), or `./add_polygon_key.sh YOUR_KEY` |
+| `ALPHA_VANTAGE_API_KEY` | No | Live stock prices | [Alpha Vantage](https://www.alphavantage.co/support/#api-key) |
+| `FINNHUB_API_KEY` | No | Live stock prices | [Finnhub](https://finnhub.io/dashboard) |
+| `ZILLOW_API_KEY` | No | Property values | [Zillow on RapidAPI](https://rapidapi.com/zillow-com1/api/zillow), or `./add_zillow_key.sh YOUR_KEY` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Sign in with Google | [Google Cloud console](https://console.cloud.google.com/apis/credentials), see [docs/google-oauth.md](docs/google-oauth.md) |
+| `SMTP_*` | No | Collaborator invitation emails | Your email provider, see [docs/email.md](docs/email.md) |
+| `ADMIN_EMAILS` | No | Who can open the admin app | Your own email addresses, comma-separated |
+
+See `backend/.env.example` for the full list, including database and Redis URLs. Never commit a real key. If one is ever committed, rotate it, because it stays in git history.
+
+**Frontend** (`.env.local`):
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+## License
+
+Proprietary - All rights reserved
+
+## Support
+
+For issues or questions, contact: support@beewise.app

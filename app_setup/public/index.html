@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BeeWise App Setup</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🐝 BeeWise App Setup</h1>
+      <p class="subtitle">Step-by-step guidance to configure your app (e.g. Google OAuth)</p>
+    </header>
+
+    <main>
+      <section class="card steps-card">
+        <h2>Google OAuth – Step by step</h2>
+        <p class="note-box">Already have a Client ID for “Continue with Google”? Use the same one. Add the redirect URI if it's not there. No need to create new credentials.</p>
+        <ol class="steps-list">
+          <li>
+            <strong>Open Google Cloud Console</strong><br>
+            <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> → sign in.
+          </li>
+          <li>
+            <strong>Create or select a project</strong><br>
+            Use the project dropdown at the top. Create a new project (e.g. “BeeWise”) or select an existing one.
+          </li>
+          <li>
+            <strong>Configure the OAuth consent screen</strong><br>
+            <a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener">APIs &amp; Services → OAuth consent screen</a>. Choose <em>External</em> (or Internal for workspace). Set App name and User support email. If the app is in “Testing”, add your email under Test users.
+          </li>
+          <li>
+            <strong>Create OAuth credentials (or use existing)</strong><br>
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">APIs &amp; Services → Credentials</a>. Either use an existing <em>OAuth 2.0 Client ID</em> (Web application) or click <em>Create credentials → OAuth client ID</em>, choose <em>Web application</em>, and give it a name (e.g. “BeeWise web”).<br>
+            Under <strong>Authorized redirect URIs</strong>, add exactly: <code>http://localhost:8000/auth/google/callback</code>. For production, also add <code>https://yourdomain.com/auth/google/callback</code>. Save.
+          </li>
+          <li>
+            <strong>Get Client ID and Client secret</strong><br>
+            On the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> page, open your OAuth 2.0 Client ID. Copy <strong>Client ID</strong> and <strong>Client secret</strong>, or click <em>Download JSON</em> and use it below.
+          </li>
+        </ol>
+      </section>
+
+      <section class="card form-card">
+        <h2>Add credentials to .env</h2>
+        <p class="env-path" id="envPath">Backend .env: …</p>
+
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="upload">Upload JSON</button>
+          <button type="button" class="tab" data-tab="manual">Enter manually</button>
+        </div>
+
+        <div id="panel-upload" class="panel active">
+          <input type="file" id="fileInput" accept=".json" hidden>
+          <p class="hint">When you selected “Upload JSON” above, the file picker should have opened. If it didn’t, <button type="button" class="link-button" id="openFilePicker">open it now</button>. Choose the JSON file you downloaded from Google (e.g. <code>client_secret_….json</code>).</p>
+          <p id="fileStatus" class="file-status"></p>
+        </div>
+
+        <div id="panel-manual" class="panel">
+          <div class="field">
+            <label for="clientId">Client ID</label>
+            <input type="text" id="clientId" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="clientSecret">Client secret</label>
+            <input type="text" id="clientSecret" placeholder="GOCSPX-…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="redirectUri">Redirect URI</label>
+            <input type="text" id="redirectUri" value="http://localhost:8000/auth/google/callback" placeholder="http://localhost:8000/auth/google/callback">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary" id="saveBtn">Save to .env</button>
+        </div>
+        <div id="message" class="message"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>App Setup writes to your backend <code>.env</code>. Restart the backend after saving.</p>
+      <p>If this is a fresh setup, run <code>python -m alembic upgrade head</code> from the <code>backend</code> folder once so the database has the required tables/columns.</p>
+      <p class="footer-hint">If this page didn’t open automatically, start the tool with <code>npm start</code> from the <code>app_setup</code> folder and open the URL shown in the terminal (e.g. http://localhost:3099). Works on Windows, Linux, and macOS.</p>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

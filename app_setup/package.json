@@ -1,0 +1,16 @@
+{
+  "name": "app_setup",
+  "version": "1.0.0",
+  "description": "Step-by-step setup guide and .env configuration for BeeWise (e.g. Google OAuth)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["setup", "beewise", "oauth", "env"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "open": "^10.0.0"
+  }
+}

@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+.next/
+out/
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.bak
+.env.local
+.env.*.local
+
+# Google OAuth credentials (never commit)
+**/client_secret*.json
+**/credentials*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Database
+*.db
+*.sqlite3
+
+# Alembic
+backend/alembic/versions/*.py
+!backend/alembic/versions/.gitkeep
+
+
+# Development
+logs/
+.pids/
+# Optional per-machine overrides (ports, BEEWISE_SERVICES). Safe to omit.
+.beewise.env
+# User-space Postgres/Redis used when system packages and Docker are unavailable.
+.beewise-runtime/
+
+# Celery Beat
+celerybeat-schedule
+celerybeat-schedule-shm
+celerybeat-schedule-wal
+backend/celerybeat-schedule*
+*.tsbuildinfo

@@ -1,0 +1,256 @@
+# BeeWise Development Scripts
+
+Quick scripts to manage your BeeWise development environment.
+
+## 🚀 Quick Start Scripts
+
+### Option 1: Background Mode (Recommended for Quick Testing)
+```bash
+./start.sh    # Start all services in background
+./status.sh   # Check what's running
+./stop.sh     # Stop all services
+```
+
+**Pros:** Fast, single command, services run in background  
+**Cons:** Logs go to files, not visible in terminal  
+**Use when:** Quick testing, running in background
+
+### Option 2: Development Mode (Recommended for Active Development)
+```bash
+./dev.sh      # Opens each service in a new Terminal tab
+```
+
+**Pros:** Each service in its own tab, see logs directly, easy to restart individual services  
+**Cons:** Opens multiple tabs  
+**Use when:** Active development, need to see real-time logs
+
+---
+
+## 📋 Script Details
+
+### `./start.sh` - Start All Services in Background
+Starts backend, worker, and frontend as background processes.
+
+**What it does:**
+- ✅ Checks PostgreSQL and Redis are running
+- ✅ Starts Backend API (port 8000)
+- ✅ Starts Celery Worker
+- ✅ Starts Frontend (port 3000)
+- ✅ Logs to `logs/` directory
+
+**After running:**
+```bash
+# View logs
+tail -f logs/backend.log
+tail -f logs/worker.log
+tail -f logs/frontend.log
+
+# Check status
+./status.sh
+
+# Stop everything
+./stop.sh
+```
+
+---
+
+### `./stop.sh` - Stop All Services
+Gracefully stops all running BeeWise services.
+
+**What it does:**
+- Stops Frontend
+- Stops Celery Worker
+- Stops Backend API
+- Cleans up processes on ports 3000 and 8000
+- Removes PID files
+
+---
+
+### `./dev.sh` - Development Mode (macOS Terminal Tabs)
+Opens each service in its own Terminal tab for development.
+
+**What it does:**
+- Opens Backend API in new tab
+- Opens Celery Worker in new tab
+- Opens Frontend in new tab
+
+**Perfect for:**
+- Active development
+- Seeing real-time logs
+- Restarting individual services
+- Debugging
+
+**To stop:** Just close the tabs or press `Ctrl+C` in each tab
+
+---
+
+### `./status.sh` - Check Service Status
+Shows the status of all services.
+
+**Sample output:**
+```
+🐝 BeeWise Status
+==================
+
+System Services:
+✓ PostgreSQL
+✓ Redis
+
+BeeWise Services:
+✓ Backend API (PID: 12345, Port: 8000)
+✓ Celery Worker (PID: 12346, Port: )
+✓ Frontend (PID: 12347, Port: 3000)
+
+URLs:
+✓ Backend:  http://localhost:8000
+✓ API Docs: http://localhost:8000/docs
+✓ Frontend: http://localhost:3000
+```
+
+---
+
+## 🔧 Common Workflows
+
+### Daily Development
+```bash
+# Morning: Start everything
+./dev.sh
+
+# Work on code...
+# Each service is in its own tab
+# Make changes, services auto-reload
+
+# End of day: Close tabs or Ctrl+C
+```
+
+### Quick Test
+```bash
+# Start everything
+./start.sh
+
+# Test the app
+open http://localhost:3000
+
+# Check logs if needed
+tail -f logs/backend.log
+
+# All done
+./stop.sh
+```
+
+### Troubleshooting
+```bash
+# Check what's running
+./status.sh
+
+# If something is stuck
+./stop.sh  # Force stop everything
+
+# Restart fresh
+./start.sh
+```
+
+---
+
+## 📝 Log Files
+
+When using `./start.sh`, logs are written to:
+- `logs/backend.log` - Backend API logs
+- `logs/worker.log` - Celery worker logs
+- `logs/frontend.log` - Frontend dev server logs
+
+**View logs:**
+```bash
+# Follow backend logs
+tail -f logs/backend.log
+
+# Search logs
+grep "error" logs/backend.log
+
+# View all recent logs
+tail -n 50 logs/*.log
+```
+
+---
+
+## 🛠️ Manual Commands
+
+If you prefer to run services manually:
+
+### Backend:
+```bash
+cd backend
+source venv/bin/activate
+uvicorn app.main:app --reload
+```
+
+### Worker:
+```bash
+cd backend
+source venv/bin/activate
+celery -A app.worker worker --loglevel=info
+```
+
+### Frontend:
+```bash
+cd frontend
+npm run dev
+```
+
+---
+
+## 💡 Tips
+
+1. **Use `./dev.sh` for active development** - You can see all logs and restart services independently
+2. **Use `./start.sh` for background** - When you need services running but don't need to see logs
+3. **Run `./status.sh` anytime** - Quick check of what's running
+4. **`./stop.sh` is your friend** - Clean slate restart if anything gets stuck
+
+---
+
+## 🐛 Troubleshooting
+
+### Port already in use
+```bash
+./stop.sh  # Will clean up ports
+```
+
+### Services won't start
+```bash
+# Check system services
+brew services list
+
+# Start if needed
+brew services start postgresql@14
+brew services start redis
+```
+
+### Logs not showing
+```bash
+# Make sure logs directory exists
+mkdir -p logs
+
+# Check permissions
+ls -la logs/
+```
+
+### Can't stop services
+```bash
+# Force kill everything
+./stop.sh
+
+# If that doesn't work, manual cleanup:
+lsof -ti:8000 | xargs kill -9  # Backend
+lsof -ti:3000 | xargs kill -9  # Frontend
+pkill -f "celery"              # Worker
+```
+
+---
+
+## 📚 Related Files
+
+- [setup.md](setup.md) - Setup guide
+- [README](../README.md) - Project overview
+
+Enjoy coding! 🐝✨
+
