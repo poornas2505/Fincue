@@ -150,6 +150,10 @@ jobs:
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # The action lists the pull request's commits to decide what to scan.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       # Full history, so a secret that was committed and later removed is still found.
       - uses: actions/checkout@v4
