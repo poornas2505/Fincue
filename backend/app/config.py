@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # http://192.168.1.20:3000,http://192.168.1.20:3001. Localhost and
     # FRONTEND_URL are always allowed. Wildcards are not accepted.
     allowed_origins: str = ""
+    # Set by ./start.sh when BEEWISE_HOST shares the app over plain HTTP: this
+    # computer's own network address on the two app ports. Not for .env.
+    beewise_lan_origins: str = ""
     
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 

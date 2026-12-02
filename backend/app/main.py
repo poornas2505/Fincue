@@ -54,7 +54,10 @@ def cors_allowed_origins(frontend_url: str, allowed_origins: str) -> list[str]:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_allowed_origins(settings.frontend_url, settings.allowed_origins),
+    allow_origins=cors_allowed_origins(
+        settings.frontend_url,
+        f"{settings.allowed_origins},{settings.beewise_lan_origins}",
+    ),
     allow_credentials=True,
     # Only what the two frontends send.
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

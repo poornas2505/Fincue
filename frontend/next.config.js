@@ -18,6 +18,21 @@ function apiOrigin() {
  * - Connections: this site, the API and Plaid.
  * - frame-ancestors 'none': the app can never be shown inside another page.
  */
+/** Extra API address set by ./start.sh when the app is shared over plain HTTP. */
+function sharedApiOrigins() {
+  return (process.env.BEEWISE_CSP_CONNECT || '')
+    .split(',')
+    .map((value) => {
+      try {
+        const url = new URL(value.trim())
+        return ['http:', 'https:'].includes(url.protocol) ? url.origin : null
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+}
+
 function contentSecurityPolicy() {
   const scriptSrc = ["'self'", "'unsafe-inline'", 'https://cdn.plaid.com']
   const connectSrc = [
@@ -27,6 +42,7 @@ function contentSecurityPolicy() {
     'http://127.0.0.1:*',
     'https://*.plaid.com',
   ]
+  connectSrc.push(...sharedApiOrigins())
   if (isDev) {
     scriptSrc.push("'unsafe-eval'")
     connectSrc.push('ws:', 'wss:')

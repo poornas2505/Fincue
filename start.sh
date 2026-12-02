@@ -37,6 +37,42 @@ case "$APP_HOST" in
         ;;
 esac
 
+# BEEWISE_PROD=1 runs without the development servers: the API without
+# auto-reload, and both frontends as optimized builds (next build, next start).
+# Use it whenever anyone other than you can reach the app.
+if [ "${BEEWISE_PROD:-}" = "1" ]; then
+    UVICORN_RELOAD=()
+    NEXT_MODE="start"
+else
+    UVICORN_RELOAD=(--reload)
+    NEXT_MODE="dev"
+fi
+
+detect_lan_ip() {
+    if command -v ip >/dev/null 2>&1; then
+        ip -4 -br addr show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1
+    elif command -v ipconfig >/dev/null 2>&1; then
+        ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true
+    elif command -v hostname >/dev/null 2>&1; then
+        hostname -I 2>/dev/null | awk '{print $1}' || true
+    fi
+}
+
+# The API only answers browsers at addresses it has been told about, and each
+# page may only call addresses its content policy names. For plain-HTTP sharing
+# (BEEWISE_HOST), name this computer's network address for both. HTTPS sharing
+# needs neither, because the page and the API share one address.
+if [ "$APP_HOST_IS_LOCAL" = "0" ]; then
+    SHARE_IP="$(detect_lan_ip)"
+    if [ -n "$SHARE_IP" ]; then
+        export BEEWISE_LAN_ORIGINS="http://${SHARE_IP}:${FRONTEND_PORT},http://${SHARE_IP}:${ADMIN_PORT}"
+        export BEEWISE_CSP_CONNECT="http://${SHARE_IP}:${BACKEND_PORT}"
+    else
+        echo "${YELLOW}Could not find this computer's network address. Set ALLOWED_ORIGINS in backend/.env${NC}"
+        echo "${YELLOW}to the address other devices use, for example http://192.168.1.20:${FRONTEND_PORT}.${NC}"
+    fi
+fi
+
 ensure_data_services
 
 require_port_available "$BACKEND_PORT" "Backend"
@@ -69,7 +105,7 @@ echo "${GREEN}Starting Backend API...${NC}"
     cd "$ROOT/backend"
     # shellcheck disable=SC1091
     source venv/bin/activate
-    nohup uvicorn app.main:app --reload --host "$APP_HOST" --port "$BACKEND_PORT" > "$ROOT/logs/backend.log" 2>&1 &
+    nohup uvicorn app.main:app "${UVICORN_RELOAD[@]}" --host "$APP_HOST" --port "$BACKEND_PORT" > "$ROOT/logs/backend.log" 2>&1 &
     echo $! > "$ROOT/.pids/backend.pid"
 )
 echo "Backend PID: $(cat "$ROOT/.pids/backend.pid")"
@@ -100,12 +136,19 @@ echo ""
 echo "${GREEN}Starting Consumer Frontend...${NC}"
 (
     cd "$ROOT/frontend"
+    if [ "$NEXT_MODE" = "start" ]; then
+        echo "Building the frontend (this takes a minute)..."
+        npm run build > "$ROOT/logs/frontend-build.log" 2>&1 || {
+            echo "${RED}Frontend build failed. See logs/frontend-build.log${NC}" >&2
+            exit 1
+        }
+    fi
     if [ "$APP_HOST" != "0.0.0.0" ]; then
-        nohup npm run dev -- -H "$APP_HOST" -p "$FRONTEND_PORT" > "$ROOT/logs/frontend.log" 2>&1 &
+        nohup npm run "$NEXT_MODE" -- -H "$APP_HOST" -p "$FRONTEND_PORT" > "$ROOT/logs/frontend.log" 2>&1 &
     elif [ "$FRONTEND_PORT" = "3000" ]; then
-        nohup npm run dev > "$ROOT/logs/frontend.log" 2>&1 &
+        nohup npm run "$NEXT_MODE" > "$ROOT/logs/frontend.log" 2>&1 &
     else
-        nohup npm run dev -- -p "$FRONTEND_PORT" > "$ROOT/logs/frontend.log" 2>&1 &
+        nohup npm run "$NEXT_MODE" -- -p "$FRONTEND_PORT" > "$ROOT/logs/frontend.log" 2>&1 &
     fi
     echo $! > "$ROOT/.pids/frontend.pid"
 )
@@ -116,12 +159,19 @@ echo "${GREEN}Starting Admin Frontend...${NC}"
 if [ -d "$ROOT/admin-frontend/node_modules" ]; then
     (
         cd "$ROOT/admin-frontend"
+        if [ "$NEXT_MODE" = "start" ]; then
+            echo "Building the admin frontend..."
+            npm run build > "$ROOT/logs/admin-frontend-build.log" 2>&1 || {
+                echo "${RED}Admin frontend build failed. See logs/admin-frontend-build.log${NC}" >&2
+                exit 1
+            }
+        fi
         if [ "$APP_HOST" != "0.0.0.0" ]; then
-            nohup npm run dev -- -H "$APP_HOST" -p "$ADMIN_PORT" > "$ROOT/logs/admin-frontend.log" 2>&1 &
+            nohup npm run "$NEXT_MODE" -- -H "$APP_HOST" -p "$ADMIN_PORT" > "$ROOT/logs/admin-frontend.log" 2>&1 &
         elif [ "$ADMIN_PORT" = "3001" ]; then
-            nohup npm run dev > "$ROOT/logs/admin-frontend.log" 2>&1 &
+            nohup npm run "$NEXT_MODE" > "$ROOT/logs/admin-frontend.log" 2>&1 &
         else
-            nohup npm run dev -- -p "$ADMIN_PORT" > "$ROOT/logs/admin-frontend.log" 2>&1 &
+            nohup npm run "$NEXT_MODE" -- -p "$ADMIN_PORT" > "$ROOT/logs/admin-frontend.log" 2>&1 &
         fi
         echo $! > "$ROOT/.pids/admin-frontend.pid"
     )
