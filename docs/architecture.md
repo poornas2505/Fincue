@@ -214,7 +214,7 @@ WHERE (account_pk, as_of) IN latest snapshot
 
 ### 1. App Structure
 
-**Framework**: Next.js 14 (App Router)
+**Framework**: Next.js 16 (App Router)
 
 **Directory Layout**:
 ```
