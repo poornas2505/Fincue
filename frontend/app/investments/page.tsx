@@ -44,7 +44,7 @@ export default function InvestmentsPage() {
   }
 
   const downloadCSV = () => {
-    window.open(api.getExportUrl('holdings'), '_blank')
+    api.downloadExport('holdings').catch((err) => alert(`Export failed: ${err.message}`))
   }
 
 

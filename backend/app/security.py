@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 import jwt
 from jwt.exceptions import PyJWTError
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Tuple
 from uuid import UUID
 
 from app.config import settings
@@ -136,29 +136,64 @@ def verify_password(password: str, password_hash: Optional[str]) -> bool:
     return hmac.compare_digest(actual, expected) and bool(password_hash)
 
 
-def create_access_token(user_id: UUID, expires_delta: Optional[timedelta] = None) -> str:
-    """Create JWT access token."""
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(days=7)
-    
+# Access tokens. HS256 is fixed here on purpose: the algorithm must never come
+# from the environment or from the token itself.
+JWT_ALGORITHM = "HS256"
+JWT_ISSUER = "beewise"
+JWT_AUDIENCE = "beewise-api"
+
+
+def create_access_token(
+    user_id: UUID,
+    token_version: int = 0,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Create a short-lived JWT access token.
+
+    token_version is the user's current User.token_version. Bumping that column
+    (sign-out) makes every token issued before it invalid.
+    """
+    now = datetime.utcnow()
+    expire = now + (expires_delta or timedelta(minutes=settings.access_token_minutes))
     to_encode = {
         "sub": str(user_id),
-        "exp": expire
+        "ver": int(token_version or 0),
+        "iat": now,
+        "exp": expire,
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
     }
-    encoded_jwt = jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    return encoded_jwt
+    return jwt.encode(to_encode, settings.jwt_secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_access_claims(token: str) -> Optional[Tuple[UUID, int]]:
+    """Decode a JWT and return (user_id, token_version), or None if it is not valid."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[JWT_ALGORITHM],
+            audience=JWT_AUDIENCE,
+            issuer=JWT_ISSUER,
+            options={"require": ["exp", "iat", "sub", "aud", "iss"]},
+        )
+        return UUID(payload["sub"]), int(payload["ver"])
+    except (PyJWTError, KeyError, ValueError, TypeError):
+        return None
 
 
 def decode_access_token(token: str) -> Optional[UUID]:
-    """Decode JWT and return user_id."""
-    try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            return None
-        return UUID(user_id)
-    except PyJWTError:
-        return None
+    """Decode a JWT and return the user id only. Callers that authenticate a
+    request must use decode_access_claims and compare the token version."""
+    claims = decode_access_claims(token)
+    return claims[0] if claims else None
 
+
+# Opaque random secrets (refresh tokens, one-time sign-in codes). Only the
+# SHA-256 hash is stored, so a database read does not yield usable secrets.
+def new_opaque_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_opaque_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

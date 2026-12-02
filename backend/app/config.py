@@ -1,4 +1,5 @@
 """Application configuration."""
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,7 +20,23 @@ class Settings(BaseSettings):
     # Security
     encryption_key: str  # 32-byte base64 encoded key
     jwt_secret: str
+    # Kept only so an existing .env with JWT_ALGORITHM still loads. It is not
+    # used: the algorithm is fixed to HS256 in app/security.py.
     jwt_algorithm: str = "HS256"
+    # Session lifetimes. The access token is short; the refresh token is rotated
+    # on every use and the whole session ends refresh_token_days after sign-in.
+    access_token_minutes: int = 30
+    refresh_token_days: int = 7
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _jwt_secret_is_long_enough(cls, value: str) -> str:
+        if len(value.encode("utf-8")) < 32:
+            raise ValueError(
+                "JWT_SECRET must be at least 32 bytes. "
+                "Generate one with: python3 scripts/generate_keys.py"
+            )
+        return value
     
     # Redis/Celery
     redis_url: str = "redis://localhost:6379/0"
