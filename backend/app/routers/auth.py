@@ -1,5 +1,8 @@
 """Authentication endpoints."""
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+import hmac
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Header, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -9,9 +12,10 @@ from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.rate_limit import rate_limit
-from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
-from app.security import create_access_token, decode_access_token, hash_password, verify_password
-from app.services.google_oauth import google_oauth_service
+from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, RefreshRequest, LogoutRequest, SignInCodeExchange, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
+from app.security import decode_access_claims, hash_password, verify_password
+from app.services import sessions
+from app.services.google_oauth import google_oauth_service, EmailNotVerifiedError
 from app.services.location_service import location_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -20,12 +24,15 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _auth_rate_limit = Depends(rate_limit("auth", 5, 60))
 
 
-def _token_response(user: User) -> dict:
-    """The one place password sign-in and sign-up build their token response."""
-    return {
-        "access_token": create_access_token(user.id),
-        "token_type": "bearer"
-    }
+# Holds the OAuth state and PKCE verifier between /auth/google and its callback.
+OAUTH_COOKIE = "beewise_oauth"
+OAUTH_COOKIE_SECONDS = 600
+
+
+def _token_response(user: User, db: Session) -> dict:
+    """The one place sign-in and sign-up build their token response:
+    a short-lived access token plus a rotating refresh token."""
+    return sessions.start_session(db, user)
 
 
 @router.post("/register", response_model=TokenResponse, dependencies=[_auth_rate_limit])
@@ -44,7 +51,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    return _token_response(user)
+    return _token_response(user, db)
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[_auth_rate_limit])
@@ -55,10 +62,10 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
     # Always run the hash check, and give one answer for every failure, so the
     # response does not reveal whether the email has an account.
     password_ok = verify_password(credentials.password, user.password_hash if user else None)
-    if not user or not password_ok:
+    if not user or not password_ok or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    return _token_response(user)
+    return _token_response(user, db)
 
 
 def get_current_user(
@@ -70,16 +77,48 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Not authenticated")
     
     token = authorization.split(" ")[1]
-    user_id = decode_access_token(token)
-    
-    if not user_id:
+    claims = decode_access_claims(token)
+
+    if not claims:
         raise HTTPException(status_code=401, detail="Invalid token")
-    
+    user_id, token_version = claims
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
-    
+    # Signed out since this token was issued, or the account was deactivated.
+    if token_version != (user.token_version or 0) or not user.is_active:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
     return user
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
+    """Swap a refresh token for a new access and refresh token. Each refresh token works once."""
+    tokens = sessions.rotate_session(db, body.refresh_token)
+    if not tokens:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return tokens
+
+
+@router.post("/logout")
+def logout(
+    body: Optional[LogoutRequest] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Sign out. Every access token issued to this user stops working at once.
+
+    By default every refresh token is revoked too, so all devices are signed
+    out. With all_sessions=false only the session that owns refresh_token ends.
+    """
+    body = body or LogoutRequest()
+    if body.all_sessions or not body.refresh_token:
+        sessions.end_all_sessions(db, current_user)
+    else:
+        sessions.end_session(db, current_user, body.refresh_token)
+    return {"success": True}
 
 
 @router.get("/me", response_model=UserResponse)
@@ -103,12 +142,21 @@ def google_oauth_status():
     return {"configured": configured}
 
 
+def _oauth_cookie_secure() -> bool:
+    return settings.google_redirect_uri.lower().startswith("https://")
+
+
+def _auth_error_redirect(reason: str) -> RedirectResponse:
+    response = RedirectResponse(url=f"{settings.frontend_url}/?{urlencode({'auth_error': reason})}")
+    response.delete_cookie(OAUTH_COOKIE, path="/")
+    return response
+
+
 @router.get("/google")
 async def google_login():
     """Redirect to Google OAuth consent screen. Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."""
     try:
-        url = google_oauth_service.get_authorization_url()
-        return RedirectResponse(url=url)
+        url, state, code_verifier = google_oauth_service.get_authorization_url()
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
@@ -116,27 +164,71 @@ async def google_login():
             status_code=503,
             detail=f"Google OAuth error: {str(e)}. Check backend/.env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI) and that the redirect URI matches Google Cloud Console.",
         )
+    response = RedirectResponse(url=url)
+    # Bind this sign-in to this browser. Lax lets the cookie come back on the
+    # top-level redirect from Google and nowhere else cross-site.
+    response.set_cookie(
+        OAUTH_COOKIE,
+        f"{state}.{code_verifier}",
+        max_age=OAUTH_COOKIE_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_oauth_cookie_secure(),
+        path="/",
+    )
+    return response
 
 
 @router.get("/google/callback")
-async def google_callback(code: Optional[str] = None, error: Optional[str] = None):
-    """Exchange Google auth code for user, issue JWT, redirect to frontend with token."""
+async def google_callback(
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    oauth_cookie: Optional[str] = Cookie(None, alias=OAUTH_COOKIE),
+    db: Session = Depends(get_db),
+):
+    """Finish Google sign-in and send the browser back with a single-use code.
+
+    No token goes in the URL. The frontend exchanges the code at
+    POST /auth/google/exchange.
+    """
     if error:
         # User denied or error from Google
-        redirect_url = f"{settings.frontend_url}/?auth_error=access_denied"
-        return RedirectResponse(url=redirect_url)
+        return _auth_error_redirect("access_denied")
     if not code:
-        redirect_url = f"{settings.frontend_url}/?auth_error=missing_code"
-        return RedirectResponse(url=redirect_url)
+        return _auth_error_redirect("missing_code")
+
+    # The state must match the one this browser was given when it started.
+    expected_state, _, code_verifier = (oauth_cookie or "").partition(".")
+    if (
+        not state
+        or not expected_state
+        or not code_verifier
+        or not hmac.compare_digest(state.encode(), expected_state.encode())
+    ):
+        return _auth_error_redirect("invalid_state")
+
     try:
-        google_user_info = await google_oauth_service.verify_token(code)
-        user = await google_oauth_service.get_or_create_user(google_user_info)
-        token = create_access_token(user.id)
-        redirect_url = f"{settings.frontend_url}/?access_token={token}"
-        return RedirectResponse(url=redirect_url)
-    except ValueError:
-        redirect_url = f"{settings.frontend_url}/?auth_error=invalid_token"
-        return RedirectResponse(url=redirect_url)
+        google_user_info = await google_oauth_service.verify_token(code, code_verifier)
+        user = google_oauth_service.get_or_create_user(db, google_user_info)
+    except EmailNotVerifiedError:
+        return _auth_error_redirect("email_not_verified")
+    except Exception:
+        return _auth_error_redirect("invalid_token")
+
+    sign_in_code = sessions.create_sign_in_code(db, user)
+    response = RedirectResponse(url=f"{settings.frontend_url}/?{urlencode({'auth_code': sign_in_code})}")
+    response.delete_cookie(OAUTH_COOKIE, path="/")
+    return response
+
+
+@router.post("/google/exchange", response_model=TokenResponse)
+def google_exchange(body: SignInCodeExchange, db: Session = Depends(get_db)):
+    """Swap the single-use code from the Google callback for tokens."""
+    user = sessions.redeem_sign_in_code(db, body.code)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign-in code is invalid or expired. Please sign in again.")
+    return _token_response(user, db)
 
 
 @router.put("/me/name", response_model=UserResponse)

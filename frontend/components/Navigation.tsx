@@ -140,8 +140,9 @@ export function Navigation() {
   const moreLinks = links.slice(4)
   const moreActive = moreLinks.some((link) => link.href === pathname)
 
-  const handleSignOut = () => {
-    api.clearToken()
+  const handleSignOut = async () => {
+    // Revokes the session on the server, then clears the tokens in this tab.
+    await api.logout()
     setIsAuthenticated(false)
     setUser(null)
     // Force a full page reload to clear all state and show login screen

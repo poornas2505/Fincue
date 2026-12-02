@@ -54,11 +54,13 @@ Restart the backend so it picks up the new values (`./stop.sh` then `./start.sh`
 
 ## How it works
 
-1. The user clicks **Continue with Google** and is sent to Google's consent screen.
-2. Google redirects back to `/auth/google/callback` with an authorization code.
-3. The backend exchanges the code for the user's profile (email, name, picture and Google ID).
-4. If no account has that email, one is created. If an account with that email already exists, the Google identity is linked to it, so the same person never ends up with two accounts.
-5. The backend issues the same JWT it issues for email and password sign-in.
+1. The user clicks **Continue with Google**. The backend creates a random `state` and a PKCE verifier, keeps them in a 10 minute HttpOnly cookie, and sends the browser to Google's consent screen.
+2. Google redirects back to `/auth/google/callback` with an authorization code and the `state`. The backend rejects the callback unless the `state` matches the cookie, which stops a sign-in started in someone else's browser from being finished in yours.
+3. The backend exchanges the code (with the PKCE verifier) for the user's profile (email, name, picture and Google ID). Sign-in is refused unless Google reports the email as verified.
+4. A returning user is found by Google ID. Otherwise, if no account has that email, one is created. If an account with that email already exists, the Google identity is linked to it, so the same person never ends up with two accounts.
+5. The backend redirects to the frontend with a single-use code that is valid for 60 seconds. The frontend sends it to `POST /auth/google/exchange` and receives the same access and refresh tokens as email and password sign-in. No token appears in a URL.
+
+The cookie is set by the backend, so the browser must reach `/auth/google` and `GOOGLE_REDIRECT_URI` on the same host name (for example both on `localhost:8000`).
 
 ## Production
 

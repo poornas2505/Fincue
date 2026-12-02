@@ -10,13 +10,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.database import Base
 from app.models import *  # Import all models
-from app.config import settings
+from app.database import database_url
 
 # this is the Alembic Config object
 config = context.config
 
 # Override sqlalchemy.url with our settings
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Use the same URL as the app, which selects the installed psycopg driver for a
+# plain postgresql:// DATABASE_URL.
+config.set_main_option("sqlalchemy.url", database_url)
 
 # Interpret the config file for Python logging
 if config.config_file_name is not None:
