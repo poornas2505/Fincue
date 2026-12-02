@@ -21,9 +21,29 @@ function targetFor(url) {
   return { port: frontendPort, path: url }
 }
 
+/**
+ * Headers for the upstream request. X-Forwarded-For is set to the address the
+ * connection really came from, replacing anything the caller sent. The backend
+ * counts rate limits per address, so without this every computer on the
+ * network would share one allowance, and a caller could pick its own address.
+ */
+function upstreamHeaders(req, target) {
+  const address = (req.socket.remoteAddress || '').replace(/^::ffff:/, '')
+  const headers = { ...req.headers, host: `127.0.0.1:${target.port}` }
+  delete headers.forwarded
+  delete headers['x-real-ip']
+  // A caller on this machine needs no header: the backend already sees 127.0.0.1.
+  if (address && address !== '127.0.0.1' && address !== '::1') {
+    headers['x-forwarded-for'] = address
+  } else {
+    delete headers['x-forwarded-for']
+  }
+  return headers
+}
+
 function proxyRequest(req, res) {
   const target = targetFor(req.url || '/')
-  const headers = { ...req.headers, host: `127.0.0.1:${target.port}` }
+  const headers = upstreamHeaders(req, target)
   const upstream = http.request(
     {
       hostname: '127.0.0.1',
@@ -48,7 +68,7 @@ function proxyRequest(req, res) {
 
 function proxyUpgrade(req, socket, head) {
   const target = targetFor(req.url || '/')
-  const headers = { ...req.headers, host: `127.0.0.1:${target.port}` }
+  const headers = upstreamHeaders(req, target)
   const upstream = http.request({
     hostname: '127.0.0.1',
     port: target.port,
