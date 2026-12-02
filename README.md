@@ -101,7 +101,7 @@ beewise/
 - **JWT authentication**: every data endpoint requires a signed token, and queries are filtered by the signed-in user
 - **Secrets in the environment**: no keys ship with the code; `backend/.env` is gitignored
 
-Plaid webhook signature verification and API rate limiting are not implemented yet. Add both before a public deployment. Details are in [docs/security.md](docs/security.md).
+Plaid webhooks are verified against Plaid's signature, and sign-in, sync and the webhook are rate limited. Other endpoints are not rate limited yet. Details are in [docs/security.md](docs/security.md).
 
 ## Configuration and API keys
 

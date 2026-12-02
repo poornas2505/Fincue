@@ -108,7 +108,7 @@ def test_the_limit_lifts_once_the_window_has_passed(monkeypatch):
 
 
 def test_can_be_switched_off_in_settings(monkeypatch):
-    monkeypatch.setattr(rate_limit.settings, "rate_limit_enabled", False, raising=False)
+    monkeypatch.setattr(rate_limit.settings, "rate_limit_enabled", False)
     client = make_client()
     assert all(client.post("/login").status_code == 200 for _ in range(10))
 

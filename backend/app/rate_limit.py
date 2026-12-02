@@ -156,7 +156,7 @@ def rate_limit(scope: str, limit: int, window_seconds: int, per: str = "ip"):
         raise ValueError("per must be 'ip' or 'user'")
 
     def dependency(request: Request) -> None:
-        if not getattr(settings, "rate_limit_enabled", True):
+        if not settings.rate_limit_enabled:
             return
         identity = _user_or_ip(request) if per == "user" else f"ip:{client_ip(request)}"
         # Hashed so the key has a fixed size and no caller-chosen characters.
