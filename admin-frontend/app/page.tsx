@@ -89,8 +89,8 @@ export default function AdminPage() {
     }
   }
 
-  const handleLogout = () => {
-    adminApi.clearToken()
+  const handleLogout = async () => {
+    await adminApi.logout()
     setIsAuthenticated(false)
     setUsers([])
     setStats(null)

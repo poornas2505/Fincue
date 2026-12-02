@@ -145,8 +145,9 @@ update_item_cursor(cursor)
 
 **Authentication**:
 - JWT tokens (HS256)
-- 7-day expiration
-- Stored in localStorage (frontend)
+- 30-minute access tokens with a rotating refresh token (sessions end 7 days after sign-in)
+- Revoked on sign-out through `users.token_version`
+- Stored in sessionStorage (frontend)
 - Bearer token in Authorization header
 
 **Authorization**:
