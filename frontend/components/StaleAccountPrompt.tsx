@@ -156,7 +156,7 @@ export function StaleAccountPrompt({ account, onReconnect, onChanged, promptNonc
         setPreview(found)
         setStep('warning')
       } else {
-        setReconnectReason(`Reconnect this bank and include the new card. BeeWise will then check it against ${label}.`)
+        setReconnectReason(`Reconnect this bank and include the new card. FinCue will then check it against ${label}.`)
         setStep('reconnect')
       }
     } catch (err: any) {
@@ -293,7 +293,7 @@ export function StaleAccountPrompt({ account, onReconnect, onChanged, promptNonc
       {!held && !replacement && step === 'kept' && (
         <div className="mt-2 space-y-2">
           <p className="text-sm text-gray-700">
-            Account {label} is marked inactive. The account and all of its transactions stay in BeeWise.
+            Account {label} is marked inactive. The account and all of its transactions stay in FinCue.
           </p>
           <button className="btn-primary" onClick={onChanged}>Done</button>
         </div>

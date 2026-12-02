@@ -1,17 +1,17 @@
 # Security
 
-What BeeWise does to protect financial data, where each protection lives in the code, and what it does not do yet. Every statement here describes code in this repository. If you change the code, change this page in the same pull request.
+What FinCue does to protect financial data, where each protection lives in the code, and what it does not do yet. Every statement here describes code in this repository. If you change the code, change this page in the same pull request.
 
 ## Not implemented yet
 
-Read this list before you run BeeWise for anyone other than yourself.
+Read this list before you run FinCue for anyone other than yourself.
 
 - **Rate limiting covers the routes in the table below, not every endpoint.** Sign-in, password change, sync, the Plaid webhook and the routes that call a paid or slow service are limited. Ordinary read and write routes are not.
 - **Sign-up links are written to the backend log when SMTP is not set.** Anyone who can read that log can see them. A link still does nothing without the sign-up password.
 - **Password accounts created before sign-up required a confirmed email are not re-checked.** They keep signing in. Their password is removed the first time Google sign-in links to them. An account that was already linked to Google before this change keeps whatever password it had.
 - **No password reset by email, and no two-factor sign-in.** A signed-in user can change their password in Settings. Someone who has forgotten theirs needs an operator to run `backend/scripts/set_password.py`.
 - **Sessions are held in browser storage, not HttpOnly cookies.** Script running in the page could read the tokens. The content security policy reduces that risk but does not remove it.
-- **HTTPS is not on by default.** A default start serves plain HTTP on this computer only. Sharing on a network should use `BEEWISE_HTTPS=1`.
+- **HTTPS is not on by default.** A default start serves plain HTTP on this computer only. Sharing on a network should use `FINCUE_HTTPS=1`.
 - **Only Plaid access tokens are encrypted in the database.** Transactions, balances, emails and names are stored as plain rows. Turn on disk or database encryption on the host.
 - **The merchant category cache is shared by all users.** See [Shared data](#shared-data).
 - **No audit log of sign-ins or admin actions,** no intrusion detection, and no automated data retention or account deletion flow.
@@ -107,15 +107,15 @@ The client address is the one the connection came from. `scripts/lan-https-proxy
 Code: `start.sh`, `docker-compose.yml`, `scripts/lan-https-proxy.js`, `backend/app/main.py`.
 
 - **Default start.** `./start.sh` binds the API and both frontends to `127.0.0.1`. Nothing is reachable from another device.
-- **Sharing over HTTPS.** `BEEWISE_HTTPS=1` keeps the plain HTTP ports local and serves one HTTPS address for other devices.
-- **Sharing over plain HTTP.** `BEEWISE_HOST=0.0.0.0` still works and prints a warning. Tokens and bank data then cross the network unencrypted, so use it only on a network you fully trust.
+- **Sharing over HTTPS.** `FINCUE_HTTPS=1` keeps the plain HTTP ports local and serves one HTTPS address for other devices.
+- **Sharing over plain HTTP.** `FINCUE_HOST=0.0.0.0` still works and prints a warning. Tokens and bank data then cross the network unencrypted, so use it only on a network you fully trust.
 - **Postgres and Redis in Docker** are published on `127.0.0.1` only. Postgres and Redis both require a password, generated into the gitignored `.env` next to `docker-compose.yml`.
-- **CORS.** The API answers browsers only from an exact list of origins: `localhost` and `127.0.0.1` on ports 3000 and 3001, `FRONTEND_URL`, and anything in `ALLOWED_ORIGINS`. There is no wildcard and no "any private address" rule. With `BEEWISE_HOST`, `start.sh` adds this computer's own network address for that run. Allowed methods are GET, POST, PUT, PATCH, DELETE and OPTIONS, and allowed request headers are `Authorization` and `Content-Type`.
+- **CORS.** The API answers browsers only from an exact list of origins: `localhost` and `127.0.0.1` on ports 3000 and 3001, `FRONTEND_URL`, and anything in `ALLOWED_ORIGINS`. There is no wildcard and no "any private address" rule. With `FINCUE_HOST`, `start.sh` adds this computer's own network address for that run. Allowed methods are GET, POST, PUT, PATCH, DELETE and OPTIONS, and allowed request headers are `Authorization` and `Content-Type`.
 - **Setup tool.** `app_setup` writes `backend/.env`, so it listens on `127.0.0.1` only, checks that the `Host` and `Origin` headers are local, and rejects values that contain line breaks.
 
 ### Production mode
 
-`BEEWISE_PROD=1 ./start.sh` runs the API without auto-reload and both frontends as optimized builds (`next build`, then `next start`) instead of the development servers. Use it whenever anyone other than you can reach the app. Keep `DEBUG=false`, which is the default: `DEBUG=true` adds stack traces to error responses.
+`FINCUE_PROD=1 ./start.sh` runs the API without auto-reload and both frontends as optimized builds (`next build`, then `next start`) instead of the development servers. Use it whenever anyone other than you can reach the app. Keep `DEBUG=false`, which is the default: `DEBUG=true` adds stack traces to error responses.
 
 ## Browser protections
 

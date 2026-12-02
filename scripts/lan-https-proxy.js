@@ -1,17 +1,17 @@
 /**
  * HTTPS entry for other computers on the home network.
- * The page is served from the Next.js dev server. Calls under /beewise-api
+ * The page is served from the Next.js dev server. Calls under /fincue-api
  * go to the FastAPI backend. This machine can keep using http://localhost:3000.
  */
 const fs = require('fs')
 const http = require('http')
 const https = require('https')
 
-const certDir = process.env.BEEWISE_CERT_DIR
-const listenPort = Number(process.env.BEEWISE_HTTPS_PORT || 8443)
-const frontendPort = Number(process.env.BEEWISE_FRONTEND_PORT || 3000)
-const backendPort = Number(process.env.BEEWISE_BACKEND_PORT || 8002)
-const apiPrefix = '/beewise-api'
+const certDir = process.env.FINCUE_CERT_DIR
+const listenPort = Number(process.env.FINCUE_HTTPS_PORT || 8443)
+const frontendPort = Number(process.env.FINCUE_FRONTEND_PORT || 3000)
+const backendPort = Number(process.env.FINCUE_BACKEND_PORT || 8002)
+const apiPrefix = '/fincue-api'
 
 function targetFor(url) {
   if (url === apiPrefix || url.startsWith(`${apiPrefix}/`) || url.startsWith(`${apiPrefix}?`)) {
@@ -61,7 +61,7 @@ function proxyRequest(req, res) {
     if (!res.headersSent) {
       res.writeHead(502, { 'Content-Type': 'text/plain' })
     }
-    res.end(`BeeWise proxy error: ${error.message}`)
+    res.end(`FinCue proxy error: ${error.message}`)
   })
   req.pipe(upstream)
 }
@@ -108,5 +108,5 @@ const server = https.createServer(
 
 server.on('upgrade', proxyUpgrade)
 server.listen(listenPort, '0.0.0.0', () => {
-  console.log(`BeeWise HTTPS proxy listening on 0.0.0.0:${listenPort}`)
+  console.log(`FinCue HTTPS proxy listening on 0.0.0.0:${listenPort}`)
 })

@@ -1,11 +1,11 @@
-# BeeWise Admin Frontend
+# FinCue Admin Frontend
 
-BeeWise has two separate web apps that share one backend API (`backend/`):
+FinCue has two separate web apps that share one backend API (`backend/`):
 
 | App | Folder | Port | For |
 |---|---|---|---|
 | Consumer app | `frontend/` | 3000 | End users managing their own finances |
-| Admin app | `admin-frontend/` | 3001 | Whoever runs the BeeWise instance: users, tiers and platform statistics |
+| Admin app | `admin-frontend/` | 3001 | Whoever runs the FinCue instance: users, tiers and platform statistics |
 
 ## Setup
 
