@@ -2,7 +2,7 @@
 
 How BeeWise protects financial data, what is implemented today, and what you still need to do before running it for other people. Sections 1 to 16 describe the application's design; the last sections cover [keeping your own keys safe](#keeping-your-own-keys-safe) and [what to do if a credential is exposed](#if-a-credential-is-exposed).
 
-**Not yet implemented:** Plaid webhook signature verification (section 5.2) and API rate limiting (section 9.2). Add both before a public deployment.
+Plaid webhook signature verification (section 5.2) is implemented. Rate limiting (section 9.2) covers sign-in, sign-up, sync and the webhook; other endpoints are not limited yet.
 
 ---
 
@@ -263,17 +263,23 @@ accounts = db.query(Account).join(Item).filter(
 
 **Endpoint**: `/webhooks/plaid`
 
-**Verification** (not yet implemented):
-- Plaid sends a `plaid-verification` header that can be used to verify each webhook
-- The handler does not check it yet (there is a TODO in `webhooks.py`), so anyone who can reach the endpoint can trigger a sync
-- Add signature verification before exposing the endpoint publicly
+**Verification**:
+- Every request must carry Plaid's `Plaid-Verification` header, an ES256-signed JWT
+- The public key is fetched from Plaid's `/webhook_verification_key/get` and cached by key id for an hour; keys Plaid has expired are refused
+- Only ES256 is accepted, the token must be less than 5 minutes old, and its `request_body_sha256` must match the SHA-256 of the raw body (compared in constant time)
+- A request that fails any check gets `401` and is not logged and queues nothing. If Plaid cannot be reached for the key the answer is `503`, so Plaid retries
 
 **Processing**:
+- Bodies over 64 KB are refused
 - Webhooks trigger background sync tasks
 - Item ID mapping: Plaid `item_id` → Database `Item.id`
-- All webhook events logged for audit
+- The response is the same whether or not the item exists
+- A repeat of the same webhook for the same item within 10 seconds is acknowledged and dropped
+- All verified webhook events logged for audit
 
-**Code Location**: `backend/app/routers/webhooks.py`
+**Local testing**: an unsigned `curl` to the endpoint is refused. Use the Plaid sandbox (`/sandbox/item/fire_webhook`) with a public `PLAID_WEBHOOK_URL`, or the signed requests in `backend/tests/test_plaid_webhook_endpoint.py`.
+
+**Code Location**: `backend/app/routers/webhooks.py`, `backend/app/services/plaid_webhook_verification.py`
 
 ---
 
@@ -422,14 +428,20 @@ origins = [
 
 ### 9.2 Rate Limiting
 
-**Current**: Not implemented
+**Current**: a route dependency (`rate_limit` in `backend/app/rate_limit.py`) on the endpoints below. Over the limit the API answers `429` with a `Retry-After` header.
 
-**Recommended**: Implement rate limiting for:
-- Authentication endpoints (prevent brute force)
-- API endpoints (prevent abuse)
-- Webhook endpoints (prevent DoS)
+| Endpoints | Limit | Counted per |
+|---|---|---|
+| `POST /auth/login`, `POST /auth/register` (shared) | 5 per minute | caller address |
+| `POST /sync/transactions`, `POST /sync/investments` (shared) | 10 per minute | signed-in user |
+| `POST /webhooks/plaid` | 120 per minute | caller address |
 
-**Tools**: FastAPI rate limiting middleware, Redis-based rate limiting
+- Counts are kept in Redis (`REDIS_URL`) so all API processes share them. If Redis is unreachable the API counts in its own process instead, so the limits stay on
+- `X-Forwarded-For` is ignored, because any caller can set it. Behind a reverse proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips <proxy address>` so limits apply to the real client
+- `backfill_days` on `/sync/transactions` is capped at 730
+- `RATE_LIMIT_ENABLED=false` in `backend/.env` switches the limits off
+
+**Not yet limited**: the other endpoints, including finance chat, property refresh and collaborator invitations.
 
 ---
 
@@ -599,7 +611,7 @@ origins = [
 - [ ] HTTPS enabled in production
 - [ ] Database encryption enabled
 - [ ] Strong encryption keys generated
-- [ ] Rate limiting configured
+- [x] Rate limiting on sign-in, sync and webhooks
 - [ ] CORS properly configured
 - [ ] Security headers set
 - [ ] Error tracking configured
