@@ -88,10 +88,10 @@ class AdminApiClient {
   }
 
   // Auth (using same consumer auth for now)
-  async login(email: string, name?: string) {
+  async login(email: string, password: string) {
     const data = await this.request('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, name }),
+      body: JSON.stringify({ email, password }),
     })
     this.setToken(data.access_token)
     return data
