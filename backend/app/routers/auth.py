@@ -13,11 +13,11 @@ import logging
 from app.config import settings
 from app.errors import log_error_reference
 from app.database import get_db
-from app.models import User
+from app.models import User, email_is
 from app.rate_limit import rate_limit
-from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, RefreshRequest, LogoutRequest, SignInCodeExchange, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
+from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse, RegistrationPending, VerifyEmailRequest, RefreshRequest, LogoutRequest, SignInCodeExchange, UpdateNameRequest, UpdateFirstNameRequest, UpdateLocationRequest
 from app.security import decode_access_claims, hash_password, verify_password
-from app.services import sessions
+from app.services import email_verification, sessions
 from app.services.google_oauth import google_oauth_service, EmailNotVerifiedError
 from app.services.location_service import location_service
 
@@ -28,6 +28,13 @@ logger = logging.getLogger(__name__)
 
 # Sign-in and sign-up share one allowance per address, which slows password guessing.
 _auth_rate_limit = Depends(rate_limit("auth", 5, 60))
+# Confirming and re-sending a sign-up link have their own allowance, so finishing
+# a sign-up never eats into the sign-in tries.
+_verify_rate_limit = Depends(rate_limit("auth_verify", 5, 60))
+
+EMAIL_NOT_VERIFIED = (
+    "Please confirm your email first. Open the link we sent you, or ask for a new one."
+)
 
 
 # Holds the OAuth state and PKCE verifier between /auth/google and its callback.
@@ -41,33 +48,60 @@ def _token_response(user: User, db: Session) -> dict:
     return sessions.start_session(db, user)
 
 
-@router.post("/register", response_model=TokenResponse, dependencies=[_auth_rate_limit])
+@router.post("/register", response_model=RegistrationPending, dependencies=[_auth_rate_limit])
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Create an account with an email and password, and sign it in."""
-    existing = db.query(User).filter(User.email == user_data.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
-
-    user = User(
-        email=user_data.email,
-        name=user_data.name,
-        password_hash=hash_password(user_data.password),
+    """Start a password sign-up. The account exists, and can sign in, only
+    after the emailed link is confirmed at POST /auth/verify-email."""
+    # The answer is the same whether or not the address already has an account.
+    # The owner of the address learns which from the email.
+    email_sent = email_verification.start_registration(
+        db, user_data.email, user_data.name, user_data.password
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    return {"verification_required": True, "email_sent": email_sent}
 
+
+@router.post("/verify-email", response_model=TokenResponse, dependencies=[_verify_rate_limit])
+def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
+    """Confirm a sign-up link with the sign-up password, create the account and sign it in."""
+    try:
+        user = email_verification.complete_registration(db, body.token, body.password)
+    except email_verification.LinkInvalid:
+        raise HTTPException(
+            status_code=400,
+            detail="This link is invalid or has expired. Please sign up again.",
+        )
+    except email_verification.WrongPassword:
+        raise HTTPException(
+            status_code=401,
+            detail="That is not the password this sign-up was made with.",
+        )
+    except email_verification.AlreadyRegistered:
+        raise HTTPException(
+            status_code=409,
+            detail="This email already has an account. Please sign in.",
+        )
     return _token_response(user, db)
+
+
+@router.post("/verify-email/resend", dependencies=[_verify_rate_limit])
+def resend_verification(credentials: UserLogin, db: Session = Depends(get_db)):
+    """Email a fresh sign-up link. The answer is the same whether or not a
+    sign-up with this email and password is waiting."""
+    email_verification.resend(db, credentials.email, credentials.password)
+    return {"success": True}
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[_auth_rate_limit])
 def login(credentials: UserLogin, db: Session = Depends(get_db)):
     """Sign in with an email and password. Never creates an account."""
-    user = db.query(User).filter(User.email == credentials.email).first()
+    user = db.query(User).filter(email_is(User.email, credentials.email)).first()
 
     # Always run the hash check, and give one answer for every failure, so the
     # response does not reveal whether the email has an account.
     password_ok = verify_password(credentials.password, user.password_hash if user else None)
+    if not user and email_verification.find_pending(db, credentials.email, credentials.password):
+        # Only someone who knows the sign-up password learns that it is waiting.
+        raise HTTPException(status_code=403, detail=EMAIL_NOT_VERIFIED)
     if not user or not password_ok or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 

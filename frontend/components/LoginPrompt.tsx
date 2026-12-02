@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 
 interface LoginPromptProps {
@@ -18,6 +18,36 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
   const [error, setError] = useState<string | null>(null)
   const displayError = error || authError || null
 
+  // A sign-up waiting for its emailed link. emailSent is false when the server
+  // has no email settings and wrote the link to its log instead.
+  const [pending, setPending] = useState<{ emailSent: boolean } | null>(null)
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle')
+  // The token from an emailed link (/#verify=...), waiting for the password.
+  const [verifyToken, setVerifyToken] = useState<string | null>(null)
+
+  useEffect(() => {
+    const match = window.location.hash.match(/^#verify=(.+)$/)
+    if (!match) return
+    let token = match[1]
+    try {
+      token = decodeURIComponent(token)
+    } catch {
+      // Not valid encoding. The server will refuse it with a clear message.
+    }
+    setVerifyToken(token)
+    // Take the token out of the address bar and history before using it.
+    window.history.replaceState({}, '', window.location.pathname + window.location.search)
+  }, [])
+
+  const backToSignIn = () => {
+    setPending(null)
+    setVerifyToken(null)
+    setResendState('idle')
+    setMode('signin')
+    setPassword('')
+    setError(null)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -25,13 +55,49 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
 
     try {
       if (isSignup) {
-        await api.register(email, password, name || email.split('@')[0])
-      } else {
-        await api.login(email, password)
+        const result = await api.register(email, password, name || email.split('@')[0])
+        setResendState('idle')
+        setPending({ emailSent: result.email_sent })
+        return
       }
+      await api.login(email, password)
       onLoginSuccess()
     } catch (err: any) {
-      setError(err.message || 'Login failed')
+      if (!isSignup && err.status === 403) {
+        // Right password, but the emailed link has not been confirmed yet.
+        setResendState('idle')
+        setPending({ emailSent: true })
+      } else {
+        setError(err.message || 'Login failed')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResend = async () => {
+    setError(null)
+    setResendState('sending')
+    try {
+      await api.resendVerification(email, password)
+      setResendState('sent')
+    } catch (err: any) {
+      setResendState('idle')
+      setError(err.message || 'Could not send the email. Please try again.')
+    }
+  }
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!verifyToken) return
+    setLoading(true)
+    setError(null)
+    try {
+      await api.verifyEmail(verifyToken, password)
+      setVerifyToken(null)
+      onLoginSuccess()
+    } catch (err: any) {
+      setError(err.message || 'Could not confirm your email. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -56,6 +122,101 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
     } finally {
       setGoogleLoading(false)
     }
+  }
+
+  const errorBox = displayError && (
+    <div className="rounded-md bg-red-50 p-4">
+      <p className="text-sm text-red-800">{displayError}</p>
+    </div>
+  )
+  const inputClass = "mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm"
+  const primaryButtonClass = "group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
+
+  if (verifyToken) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="max-w-md w-full space-y-6 p-8 bg-white rounded-lg shadow-lg">
+          <div>
+            <h2 className="text-3xl font-bold text-center text-gray-900">🐝 Confirm your email</h2>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              Enter the password you chose when you signed up to finish creating your account.
+            </p>
+          </div>
+          <form className="space-y-6" onSubmit={handleVerify}>
+            <div>
+              <label htmlFor="verify-password" className="block text-sm font-medium text-gray-700">
+                Password
+              </label>
+              <input
+                id="verify-password"
+                name="password"
+                type="password"
+                required
+                maxLength={128}
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass}
+                placeholder="Your password"
+              />
+            </div>
+            {errorBox}
+            <button type="submit" disabled={loading} className={primaryButtonClass}>
+              {loading ? 'Confirming...' : 'Confirm and sign in'}
+            </button>
+            <p className="text-xs text-center text-gray-500">
+              Did not sign up for FinCue? Close this page. No account is created unless the password matches.
+            </p>
+            <p className="text-sm text-center text-gray-600">
+              <button type="button" onClick={backToSignIn} className="font-medium text-primary hover:underline">
+                Back to sign in
+              </button>
+            </p>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
+  if (pending) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="max-w-md w-full space-y-6 p-8 bg-white rounded-lg shadow-lg">
+          <div>
+            <h2 className="text-3xl font-bold text-center text-gray-900">🐝 Check your email</h2>
+            {pending.emailSent ? (
+              <p className="mt-2 text-center text-sm text-gray-600">
+                We sent a link to <strong>{email}</strong>. Open it and enter your password to finish creating your account. The link is valid for 24 hours.
+              </p>
+            ) : (
+              <p className="mt-2 text-center text-sm text-gray-600">
+                This server has no email settings, so the confirmation link for <strong>{email}</strong> was written to the backend log instead. Open that link to finish creating your account.
+              </p>
+            )}
+          </div>
+          {errorBox}
+          {resendState === 'sent' && (
+            <div className="rounded-md bg-green-50 p-4">
+              <p className="text-sm text-green-800">A new link is on its way. Earlier links no longer work.</p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resendState === 'sending'}
+            className="w-full flex justify-center py-2 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {resendState === 'sending' ? 'Sending...' : 'Send a new link'}
+          </button>
+          <p className="text-sm text-center text-gray-600">
+            <button type="button" onClick={backToSignIn} className="font-medium text-primary hover:underline">
+              Back to sign in
+            </button>
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (
