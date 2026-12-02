@@ -1,5 +1,6 @@
 """Authentication endpoints."""
 import hmac
+import logging
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Header, Request
@@ -23,6 +24,7 @@ from app.services.location_service import location_service
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 # Sign-in and sign-up share one allowance per address, which slows password guessing.
 _auth_rate_limit = Depends(rate_limit("auth", 5, 60))
@@ -223,6 +225,8 @@ async def google_callback(
     except EmailNotVerifiedError:
         return _auth_error_redirect("email_not_verified")
     except Exception:
+        # Details stay in the server log. The browser only learns that sign-in failed.
+        logger.exception("Google sign-in failed")
         return _auth_error_redirect("invalid_token")
 
     sign_in_code = sessions.create_sign_in_code(db, user)
