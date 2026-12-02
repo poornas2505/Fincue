@@ -1,4 +1,7 @@
 """FastAPI application main entry point."""
+import logging
+from urllib.parse import urlsplit
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,22 +14,51 @@ app = FastAPI(
     version="0.1.0"
 )
 
-# Localhost stays allowed. Other computers on a home network may use the LAN address.
+logger = logging.getLogger(__name__)
+
+LOCAL_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+]
+
+
+def _normalize_origin(value: str) -> str | None:
+    """Return scheme://host[:port] for a URL, or None when it is not an origin."""
+    value = value.strip()
+    if not value:
+        return None
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname or "*" in value:
+        logger.warning("Ignoring origin %r: expected a full http(s) origin, no wildcards", value)
+        return None
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def cors_allowed_origins(frontend_url: str, allowed_origins: str) -> list[str]:
+    """
+    Exact list of browser origins that may call the API.
+
+    Localhost on the two app ports, FRONTEND_URL, and anything listed in
+    ALLOWED_ORIGINS. There is no pattern match: an address on the local
+    network is allowed only when it is named.
+    """
+    origins = list(LOCAL_ORIGINS)
+    for candidate in [frontend_url, *allowed_origins.split(",")]:
+        origin = _normalize_origin(candidate or "")
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001",
-    ],
-    allow_origin_regex=(
-        r"^http://(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}"
-        r"|172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2}):(?:3000|3001)$"
-    ),
+    allow_origins=cors_allowed_origins(settings.frontend_url, settings.allowed_origins),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # Only what the two frontends send.
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Include routers

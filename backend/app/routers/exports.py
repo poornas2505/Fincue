@@ -12,6 +12,25 @@ from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/exports", tags=["exports"])
 
+# A spreadsheet treats a cell that starts with one of these as a formula.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """Return a text cell that a spreadsheet will show as text, not run.
+
+    Bank-supplied text such as a merchant name can start with "=" or "@".
+    A leading single quote makes Excel and Google Sheets treat it as text.
+    Numbers are passed through unchanged so amounts stay numeric.
+    """
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _safe_row(values):
+    return [csv_safe(value) for value in values]
+
 
 @router.get("/transactions.csv")
 def export_transactions(
@@ -36,7 +55,7 @@ def export_transactions(
     
     # Data
     for txn in transactions:
-        writer.writerow([
+        writer.writerow(_safe_row([
             txn.posted_at.strftime('%Y-%m-%d') if txn.posted_at else '',
             txn.account.name,
             txn.merchant_normalized or txn.merchant,
@@ -44,7 +63,7 @@ def export_transactions(
             float(txn.amount),
             txn.currency,
             'Yes' if txn.is_pending else 'No'
-        ])
+        ]))
     
     output.seek(0)
     
@@ -89,7 +108,7 @@ def export_holdings(
     
     # Data
     for holding in holdings:
-        writer.writerow([
+        writer.writerow(_safe_row([
             holding.as_of.strftime('%Y-%m-%d'),
             holding.account.name,
             holding.symbol,
@@ -98,7 +117,7 @@ def export_holdings(
             float(holding.price) if holding.price else '',
             float(holding.value) if holding.value else '',
             float(holding.cost_basis) if holding.cost_basis else ''
-        ])
+        ]))
     
     output.seek(0)
     
@@ -131,7 +150,7 @@ def export_investment_transactions(
     
     # Data
     for inv_txn in inv_txns:
-        writer.writerow([
+        writer.writerow(_safe_row([
             inv_txn.trade_date.strftime('%Y-%m-%d') if inv_txn.trade_date else '',
             inv_txn.settle_date.strftime('%Y-%m-%d') if inv_txn.settle_date else '',
             inv_txn.account.name,
@@ -141,7 +160,7 @@ def export_investment_transactions(
             float(inv_txn.price) if inv_txn.price else '',
             float(inv_txn.amount) if inv_txn.amount else '',
             float(inv_txn.fees) if inv_txn.fees else ''
-        ])
+        ]))
     
     output.seek(0)
     
