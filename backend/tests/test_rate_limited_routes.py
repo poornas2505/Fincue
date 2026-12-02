@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 
+from tests.conftest import sign_up
 from app.models import Item, User
 from app.routers import sync
 from app.security import create_access_token
@@ -10,15 +11,18 @@ from app.security import create_access_token
 PASSWORD = "correct horse battery"
 
 
-def register(client, email):
-    return client.post("/auth/register", json={"email": email, "password": PASSWORD, "name": "User"})
+@pytest.fixture()
+def register(client, verification_emails):
+    def _register(client, email):
+        return sign_up(client, verification_emails, email, PASSWORD)
+    return _register
 
 
 def login(client, email, password=PASSWORD):
     return client.post("/auth/login", json={"email": email, "password": password})
 
 
-def test_password_guessing_is_cut_off_after_five_tries_a_minute(client):
+def test_password_guessing_is_cut_off_after_five_tries_a_minute(client, register):
     assert register(client, "user@example.com").status_code == 200
     codes = [login(client, "user@example.com", f"wrong-guess-{n}").status_code for n in range(6)]
     # One of the five was used by the sign-up above.
@@ -29,7 +33,7 @@ def test_password_guessing_is_cut_off_after_five_tries_a_minute(client):
     assert "Retry-After" in blocked.headers
 
 
-def test_normal_sign_up_then_sign_in_still_works(client):
+def test_normal_sign_up_then_sign_in_still_works(client, register):
     assert register(client, "user@example.com").status_code == 200
     response = login(client, "user@example.com")
     assert response.status_code == 200
@@ -38,7 +42,7 @@ def test_normal_sign_up_then_sign_in_still_works(client):
     assert me.status_code == 200 and me.json()["email"] == "user@example.com"
 
 
-def test_signed_in_requests_are_not_limited_by_the_sign_in_allowance(client):
+def test_signed_in_requests_are_not_limited_by_the_sign_in_allowance(client, register):
     token = register(client, "user@example.com").json()["access_token"]
     for _ in range(6):
         login(client, "user@example.com", "wrong")

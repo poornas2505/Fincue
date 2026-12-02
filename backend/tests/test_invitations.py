@@ -75,3 +75,27 @@ def test_invitation_for_another_email_is_refused(db, make_user, client_as, sent)
 
     response = client_as(stranger).post("/collaborators/accept", json={"token": sent["invitation_token"]})
     assert response.status_code == 403
+
+
+def test_capitals_in_either_address_do_not_stop_an_invitation(db, make_user, client_as, sent):
+    """Addresses are one account whatever their capitals, for invitations too."""
+    from app.models import Collaborator, CollaborationInvitation
+
+    owner = make_user("owner@example.com")
+    friend = make_user("Old.Friend@Example.com")  # stored before addresses were lowercased
+    _invite(client_as, owner, "OLD.friend@example.COM")
+    assert db.query(CollaborationInvitation).one().collaborator_email == "old.friend@example.com"
+
+    response = client_as(friend).post("/collaborators/accept", json={"token": sent["invitation_token"]})
+    assert response.status_code == 200, response.text
+    assert db.query(Collaborator).one().collaborator_id == friend.id
+
+    # The same person cannot be invited twice under another spelling.
+    again = client_as(owner).post("/collaborators", json={"email": "old.FRIEND@example.com", "access_level": "viewer"})
+    assert again.status_code == 400
+
+
+def test_cannot_invite_yourself_under_another_spelling(make_user, client_as, sent):
+    owner = make_user("Owner@Example.com")
+    response = client_as(owner).post("/collaborators", json={"email": "owner@example.com", "access_level": "viewer"})
+    assert response.status_code == 400

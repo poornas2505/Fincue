@@ -3,7 +3,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from sqlalchemy import (
     Column, Boolean, DateTime, Date, Numeric, 
-    ForeignKey, Text, LargeBinary, BigInteger, Integer, UniqueConstraint, Index, JSON
+    ForeignKey, Text, LargeBinary, BigInteger, Integer, UniqueConstraint, Index, JSON, func
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
@@ -33,12 +33,26 @@ class User(Base):
     # Carried in every access token. Bumped on sign-out, which invalidates all
     # tokens issued before it.
     token_version = Column(Integer, default=0, server_default="0", nullable=False)
+    # When the owner of this address proved it is theirs: by the emailed sign-up
+    # link, or by signing in with Google. Null only for password accounts made
+    # before sign-up required the link.
+    email_verified_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     
     items = relationship("Item", back_populates="user", cascade="all, delete-orphan")
     properties = relationship("Property", back_populates="user", cascade="all, delete-orphan")
     owned_collaborations = relationship("Collaborator", foreign_keys="Collaborator.owner_id", back_populates="owner")
     collaborator_relationships = relationship("Collaborator", foreign_keys="Collaborator.collaborator_id", back_populates="collaborator")
+
+
+def email_is(column, email: str):
+    """Filter: the stored address equals ``email`` (already lowercased), whatever
+    its capitals. Rows from before addresses were lowercased may have capitals."""
+    return func.lower(column) == email
+
+
+# One account per address, whatever its capitals.
+Index("uq_users_email_lower", func.lower(User.email), unique=True)
 
 
 class RefreshToken(Base):
@@ -67,6 +81,24 @@ class SignInCode(Base):
 
     code_hash = Column(Text, primary_key=True)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class PendingRegistration(Base):
+    """A password sign-up waiting for its emailed link to be confirmed.
+
+    No user row exists until then, so signing up with someone else's address
+    creates nothing they could later be linked to. Each sign-up has its own
+    row, password and link; only the SHA-256 hash of the link token is stored.
+    """
+    __tablename__ = "pending_registrations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email = Column(Text, nullable=False, index=True)
+    name = Column(Text)
+    password_hash = Column(Text, nullable=False)
+    token_hash = Column(Text, unique=True, nullable=False, index=True)
     expires_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

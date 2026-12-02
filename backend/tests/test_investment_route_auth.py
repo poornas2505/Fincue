@@ -1,7 +1,7 @@
 """The investment worker and status routes are not open to the public (M1)."""
 import pytest
 
-from tests.test_auth_passwords import bearer, register
+from tests.test_auth_passwords import bearer, register  # noqa: F401  (register is a fixture)
 
 ADMIN_ONLY = [
     ("get", "/investments/all-users-sync-status"),
@@ -18,18 +18,18 @@ def test_anonymous_is_rejected(client, method, path):
 
 
 @pytest.mark.parametrize("method,path", ADMIN_ONLY)
-def test_normal_user_cannot_use_admin_routes(client, admin_emails, method, path):
+def test_normal_user_cannot_use_admin_routes(client, admin_emails, register, method, path):
     admin_emails("boss@example.com")
     headers = bearer(register(client))
     assert getattr(client, method)(path, headers=headers).status_code == 403
 
 
-def test_normal_user_can_read_background_status(client):
+def test_normal_user_can_read_background_status(client, register):
     headers = bearer(register(client))
     assert client.get("/investments/background-sync-status", headers=headers).status_code == 200
 
 
-def test_admin_can_read_live_worker_status(client, admin_emails):
+def test_admin_can_read_live_worker_status(client, admin_emails, register):
     admin_emails("boss@example.com")
     headers = bearer(register(client, email="boss@example.com"))
     response = client.get("/investments/live-worker-status", headers=headers)
