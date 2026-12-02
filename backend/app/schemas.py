@@ -9,7 +9,7 @@ from uuid import UUID
 # Auth schemas
 class UserCreate(BaseModel):
     email: EmailStr
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=80)
 
 
 class UserResponse(BaseModel):
@@ -274,11 +274,11 @@ class AcceptInvitationRequest(BaseModel):
 
 
 class UpdateNameRequest(BaseModel):
-    name: str
+    name: str = Field(..., max_length=80)
 
 
 class UpdateFirstNameRequest(BaseModel):
-    first_name: str
+    first_name: str = Field(..., max_length=80)
 
 
 class UpdateLocationRequest(BaseModel):
