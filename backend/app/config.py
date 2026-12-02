@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
+
+    # Request rate limits on sign-in, sync and webhooks. Counted in Redis, or in
+    # the API process when Redis is unreachable.
+    rate_limit_enabled: bool = True
     
     # Feature Flags
     enable_investments: bool = True
