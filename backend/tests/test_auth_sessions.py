@@ -8,6 +8,7 @@ import jwt
 from pydantic import ValidationError
 
 from app.config import Settings, settings
+from tests.conftest import sign_up
 from app.models import RefreshToken, SignInCode, User
 from app.routers.auth import OAUTH_COOKIE
 from app.security import (
@@ -31,10 +32,13 @@ GOOGLE_IDENTITY = {
 }
 
 
-def register(client, email=EMAIL, password=PASSWORD):
-    response = client.post("/auth/register", json={"email": email, "password": password, "name": "User"})
-    assert response.status_code == 200, response.text
-    return response.json()
+@pytest.fixture()
+def register(client, verification_emails):
+    def _register(client, email=EMAIL, password=PASSWORD):
+        response = sign_up(client, verification_emails, email, password)
+        assert response.status_code == 200, response.text
+        return response.json()
+    return _register
 
 
 def unverified_claims(token):
@@ -212,7 +216,7 @@ def test_unverified_google_email_is_refused(client, google, db_session, claim):
     assert db_session.query(User).count() == 0
 
 
-def test_unverified_google_email_cannot_take_over_an_existing_account(client, google, db_session):
+def test_unverified_google_email_cannot_take_over_an_existing_account(client, google, db_session, register):
     register(client, email=GOOGLE_IDENTITY["email"])
     google["idinfo"]["email_verified"] = False
     params, _ = start_google(client)
@@ -236,8 +240,9 @@ def test_returning_user_is_matched_on_google_id_even_if_email_changed(client, go
     assert db_session.query(User).count() == 1
 
 
-def test_verified_google_email_links_to_existing_password_account(client, google, db_session):
-    """Existing flow: a password account can start using Google with the same address."""
+def test_verified_google_email_links_to_existing_password_account(client, google, db_session, register):
+    """A password account whose owner confirmed the email can start using Google
+    with the same address, and keeps its password."""
     register(client, email=GOOGLE_IDENTITY["email"])
     google_sign_in(client)
     user = db_session.query(User).one()
@@ -259,7 +264,7 @@ def test_google_identity_cannot_take_an_account_linked_to_another_google_id(clie
 
 # --- M3: token contents and lifetime ---
 
-def test_access_token_is_short_lived_and_has_standard_claims(client):
+def test_access_token_is_short_lived_and_has_standard_claims(client, register):
     tokens = register(client)
     claims = unverified_claims(tokens["access_token"])
     assert claims["iss"] == JWT_ISSUER
@@ -270,7 +275,7 @@ def test_access_token_is_short_lived_and_has_standard_claims(client):
     assert jwt.get_unverified_header(tokens["access_token"])["alg"] == "HS256"
 
 
-def test_expired_access_token_is_rejected(client, db_session):
+def test_expired_access_token_is_rejected(client, db_session, register):
     register(client)
     user = db_session.query(User).one()
     expired = create_access_token(user.id, user.token_version, expires_delta=timedelta(seconds=-1))
@@ -296,7 +301,7 @@ def _forged(user, **overrides):
     {"ver": None},
     {"exp": None},
 ])
-def test_token_with_wrong_or_missing_claims_is_rejected(client, db_session, overrides):
+def test_token_with_wrong_or_missing_claims_is_rejected(client, db_session, overrides, register):
     register(client)
     user = db_session.query(User).one()
     token = jwt.encode(_forged(user, **overrides), settings.jwt_secret, algorithm="HS256")
@@ -304,7 +309,7 @@ def test_token_with_wrong_or_missing_claims_is_rejected(client, db_session, over
     assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
-def test_old_style_token_without_new_claims_is_rejected(client, db_session):
+def test_old_style_token_without_new_claims_is_rejected(client, db_session, register):
     """A 7-day token issued before this change must stop working."""
     register(client)
     user = db_session.query(User).one()
@@ -316,7 +321,7 @@ def test_old_style_token_without_new_claims_is_rejected(client, db_session):
 
 
 @pytest.mark.parametrize("algorithm", ["HS384", "HS512"])
-def test_only_hs256_is_accepted_whatever_the_environment_says(client, db_session, monkeypatch, algorithm):
+def test_only_hs256_is_accepted_whatever_the_environment_says(client, db_session, monkeypatch, algorithm, register):
     register(client)
     user = db_session.query(User).one()
     monkeypatch.setattr(settings, "jwt_algorithm", algorithm)
@@ -324,7 +329,7 @@ def test_only_hs256_is_accepted_whatever_the_environment_says(client, db_session
     assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
-def test_unsigned_token_is_rejected(client, db_session):
+def test_unsigned_token_is_rejected(client, db_session, register):
     import base64, json
     register(client)
     user = db_session.query(User).one()
@@ -335,7 +340,7 @@ def test_unsigned_token_is_rejected(client, db_session):
     assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
-def test_token_signed_with_another_secret_is_rejected(client, db_session):
+def test_token_signed_with_another_secret_is_rejected(client, db_session, register):
     register(client)
     user = db_session.query(User).one()
     token = jwt.encode(_forged(user), "x" * 40, algorithm="HS256")
@@ -356,7 +361,7 @@ def test_short_jwt_secret_stops_startup():
 
 # --- M3: inactive users ---
 
-def test_inactive_user_is_locked_out_everywhere(client, db_session):
+def test_inactive_user_is_locked_out_everywhere(client, db_session, register):
     tokens = register(client)
     assert client.get("/auth/me", headers=bearer(tokens)).status_code == 200
 
@@ -379,7 +384,7 @@ def test_inactive_user_cannot_sign_in_with_google(client, google, db_session):
 
 # --- M3: refresh rotation ---
 
-def test_refresh_returns_a_working_new_pair_and_retires_the_old_refresh_token(client, db_session):
+def test_refresh_returns_a_working_new_pair_and_retires_the_old_refresh_token(client, db_session, register):
     tokens = register(client)
     assert db_session.query(RefreshToken).one().token_hash == hash_opaque_token(tokens["refresh_token"])
 
@@ -392,7 +397,7 @@ def test_refresh_returns_a_working_new_pair_and_retires_the_old_refresh_token(cl
     assert client.post("/auth/refresh", json={"refresh_token": renewed["refresh_token"]}).status_code == 200
 
 
-def test_replayed_refresh_token_ends_that_session_only(client, db_session):
+def test_replayed_refresh_token_ends_that_session_only(client, db_session, register):
     session_a = register(client)
     session_b = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}).json()
 
@@ -406,7 +411,7 @@ def test_replayed_refresh_token_ends_that_session_only(client, db_session):
     assert client.post("/auth/refresh", json={"refresh_token": session_b["refresh_token"]}).status_code == 200
 
 
-def test_refresh_does_not_extend_the_session_past_its_original_end(client, db_session):
+def test_refresh_does_not_extend_the_session_past_its_original_end(client, db_session, register):
     tokens = register(client)
     original_end = db_session.query(RefreshToken).one().expires_at
     assert timedelta(days=6, hours=23) < original_end - datetime.utcnow() <= timedelta(days=7)
@@ -417,7 +422,7 @@ def test_refresh_does_not_extend_the_session_past_its_original_end(client, db_se
     assert row.expires_at == original_end
 
 
-def test_expired_or_unknown_refresh_token_is_rejected(client, db_session):
+def test_expired_or_unknown_refresh_token_is_rejected(client, db_session, register):
     tokens = register(client)
     db_session.query(RefreshToken).update({"expires_at": datetime.utcnow() - timedelta(seconds=1)})
     db_session.commit()
@@ -426,14 +431,14 @@ def test_expired_or_unknown_refresh_token_is_rejected(client, db_session):
     assert client.post("/auth/refresh", json={}).status_code == 422
 
 
-def test_an_access_token_is_not_a_refresh_token(client):
+def test_an_access_token_is_not_a_refresh_token(client, register):
     tokens = register(client)
     assert client.post("/auth/refresh", json={"refresh_token": tokens["access_token"]}).status_code == 401
 
 
 # --- M3: sign-out ---
 
-def test_logout_revokes_access_and_refresh_tokens_on_every_session(client, db_session):
+def test_logout_revokes_access_and_refresh_tokens_on_every_session(client, db_session, register):
     session_a = register(client)
     session_b = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}).json()
 
@@ -445,7 +450,7 @@ def test_logout_revokes_access_and_refresh_tokens_on_every_session(client, db_se
     assert db_session.query(User).one().token_version == 1
 
 
-def test_logout_of_one_session_keeps_the_others_signed_in(client, db_session):
+def test_logout_of_one_session_keeps_the_others_signed_in(client, db_session, register):
     """Idle sign-out on one device must not sign the user out everywhere."""
     session_a = register(client)
     session_b = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}).json()
@@ -466,7 +471,7 @@ def test_logout_of_one_session_keeps_the_others_signed_in(client, db_session):
     assert client.get("/auth/me", headers=bearer(renewed.json())).status_code == 200
 
 
-def test_single_session_logout_cannot_revoke_another_users_session(client):
+def test_single_session_logout_cannot_revoke_another_users_session(client, register):
     alice = register(client, email="alice@example.com")
     bob = register(client, email="bob@example.com")
     client.post(
@@ -482,7 +487,7 @@ def test_logout_requires_a_valid_token(client):
     assert client.post("/auth/logout", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
-def test_sign_in_after_logout_works(client):
+def test_sign_in_after_logout_works(client, register):
     tokens = register(client)
     client.post("/auth/logout", headers=bearer(tokens))
     again = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
@@ -491,7 +496,7 @@ def test_sign_in_after_logout_works(client):
     assert client.get("/auth/me", headers=bearer(again.json())).json()["email"] == EMAIL
 
 
-def test_logout_of_one_user_does_not_affect_another(client):
+def test_logout_of_one_user_does_not_affect_another(client, register):
     alice = register(client, email="alice@example.com")
     bob = register(client, email="bob@example.com")
     client.post("/auth/logout", headers=bearer(alice))
