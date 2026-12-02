@@ -78,10 +78,10 @@ export default function AdminPage() {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
     const email = formData.get('email') as string
-    const name = formData.get('name') as string
+    const password = formData.get('password') as string
 
     try {
-      await adminApi.login(email, name)
+      await adminApi.login(email, password)
       setIsAuthenticated(true)
     } catch (error: any) {
       console.error('Login failed:', error)
@@ -196,18 +196,20 @@ export default function AdminPage() {
                 name="email"
                 required
                 className="w-full px-4 py-2 border rounded"
-                placeholder="admin@beewise.com"
+                autoComplete="username"
+                placeholder="you@example.com"
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Name (optional)
+                Password
               </label>
               <input
-                type="text"
-                name="name"
+                type="password"
+                name="password"
+                required
+                autoComplete="current-password"
                 className="w-full px-4 py-2 border rounded"
-                placeholder="Admin Name"
               />
             </div>
             <button type="submit" className="w-full btn-primary">
