@@ -263,10 +263,22 @@ def test_owner_trip_flow_end_to_end(client, db, owner):
     assert trip_id_of(db, in_store) is None
     assert str(trip_id_of(db, flight)) == trip["id"]
 
-    # Relink still answers for the owner, then delete unlinks everything.
+    # Relink rebuilds the trip from its date range: in-range spending comes
+    # back, the out-of-range transaction that was added by hand drops off.
     relinked = client.post(f"{trip_url}/relink", headers=owner.headers)
     assert relinked.status_code == 200
     assert relinked.json()["id"] == trip["id"]
+    assert relinked.json()["transaction_count"] == 3
+    assert relinked.json()["total_amount"] == 355.00
+    for txn_id in (flight, in_store, late):
+        assert str(trip_id_of(db, txn_id)) == trip["id"]
+    assert trip_id_of(db, extra) is None
+
+    # Relinking again gives the same result.
+    again = client.post(f"{trip_url}/relink", headers=owner.headers).json()
+    assert again["transaction_count"] == 3
+
+    # Delete unlinks everything.
 
     deleted = client.delete(trip_url, headers=owner.headers)
     assert deleted.status_code == 200

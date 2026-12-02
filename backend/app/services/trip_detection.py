@@ -821,6 +821,10 @@ class TripDetectionService:
         for txn in current_transactions:
             txn.trip_id = None
         
+        # The session does not autoflush, so write the unlinks now. Otherwise
+        # the candidate query below still sees these rows as linked and skips them.
+        db.flush()
+        
         # Re-link transactions based on effective transaction date
         start_datetime = datetime.combine(trip.start_date, datetime.min.time())
         end_datetime = datetime.combine(trip.end_date, datetime.max.time())
