@@ -63,7 +63,7 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
       <div className="max-w-md w-full space-y-8 p-8 bg-white rounded-lg shadow-lg">
         <div>
           <h2 className="text-3xl font-bold text-center text-gray-900">
-            🐝 Welcome to BeeWise
+            🐝 Welcome to FinCue
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
             {isSignup ? 'Create an account to manage your finances' : 'Sign in to manage your finances'}
@@ -141,7 +141,7 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
           </div>
 
           <p className="text-sm text-center text-gray-600">
-            {isSignup ? 'Already have an account?' : 'New to BeeWise?'}{' '}
+            {isSignup ? 'Already have an account?' : 'New to FinCue?'}{' '}
             <button
               type="button"
               onClick={() => {
@@ -165,7 +165,7 @@ export function LoginPrompt({ onLoginSuccess, authError }: LoginPromptProps) {
 
           <div className="space-y-3">
             <p className="text-xs text-gray-600">
-              By continuing with Google, you grant BeeWise access to your <strong>email and profile</strong> to sign you in. Google will show the exact permissions on the next screen before you approve.
+              By continuing with Google, you grant FinCue access to your <strong>email and profile</strong> to sign you in. Google will show the exact permissions on the next screen before you approve.
             </p>
             <button
               type="button"

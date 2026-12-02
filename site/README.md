@@ -1,4 +1,4 @@
-# BeeWise landing page
+# FinCue landing page
 
 This folder holds the static marketing page (`index.html`). It is separate from the project documentation, which lives in [`docs/`](../docs/README.md). There is no build step: any static host can serve the folder as it is.
 

@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     """Application settings."""
     
     # Database
-    database_url: str = "postgresql://localhost/beewise"
+    database_url: str = "postgresql://localhost/fincue"
     
     # Plaid
     plaid_client_id: str
@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     dry_run_link: bool = False
     
     # App
-    app_name: str = "BeeWise"
+    app_name: str = "FinCue"
     debug: bool = False
     # Admin: comma-separated emails allowed to access /admin (set in .env only, never commit)
     admin_emails: str = ""
@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     # Local model for the finance health note. Runs on this computer through Ollama.
     ollama_base_url: str = "http://127.0.0.1:11434"
     # Same weights as qwen3:30b-a3b, with the thinking block closed so it answers directly.
-    ollama_model: str = "beewise-health"
+    ollama_model: str = "fincue-health"
     
     # Google OAuth
     google_client_id: str | None = None
@@ -96,16 +96,16 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from_email: str | None = None
-    smtp_from_name: str = "BeeWise"
+    smtp_from_name: str = "FinCue"
     smtp_use_tls: bool = True
     frontend_url: str = "http://localhost:3000"  # For invitation links
     # Extra browser origins allowed to call the API, comma-separated, for example
     # http://192.168.1.20:3000,http://192.168.1.20:3001. Localhost and
     # FRONTEND_URL are always allowed. Wildcards are not accepted.
     allowed_origins: str = ""
-    # Set by ./start.sh when BEEWISE_HOST shares the app over plain HTTP: this
+    # Set by ./start.sh when FINCUE_HOST shares the app over plain HTTP: this
     # computer's own network address on the two app ports. Not for .env.
-    beewise_lan_origins: str = ""
+    fincue_lan_origins: str = ""
     
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 

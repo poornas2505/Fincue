@@ -1,6 +1,6 @@
-# BeeWise Development Scripts
+# FinCue Development Scripts
 
-Quick scripts to manage your BeeWise development environment.
+Quick scripts to manage your FinCue development environment.
 
 ## 🚀 Quick Start Scripts
 
@@ -40,13 +40,13 @@ Starts backend, worker, and frontend as background processes.
 
 **Who can reach it:** only this computer. The backend and both frontends listen
 on `127.0.0.1`. To open the app from another device, start it with
-`BEEWISE_HTTPS=1 ./start.sh`, which shares one HTTPS address and keeps the plain
-HTTP ports local. `BEEWISE_HOST=0.0.0.0` puts the plain HTTP ports on the network
+`FINCUE_HTTPS=1 ./start.sh`, which shares one HTTPS address and keeps the plain
+HTTP ports local. `FINCUE_HOST=0.0.0.0` puts the plain HTTP ports on the network
 and should only be used on a network you fully trust. In that mode the script
 also tells the API and both apps this computer's network address, so pages opened
 from another device are allowed to call the API.
 
-**Production mode:** `BEEWISE_PROD=1 ./start.sh` runs the API without auto-reload
+**Production mode:** `FINCUE_PROD=1 ./start.sh` runs the API without auto-reload
 and both frontends as optimized builds (`next build`, then `next start`) instead
 of the development servers. The first start takes longer because of the build.
 Build output goes to `logs/frontend-build.log` and `logs/admin-frontend-build.log`.
@@ -69,7 +69,7 @@ tail -f logs/frontend.log
 ---
 
 ### `./stop.sh` - Stop All Services
-Gracefully stops all running BeeWise services.
+Gracefully stops all running FinCue services.
 
 **What it does:**
 - Stops Frontend
@@ -103,14 +103,14 @@ Shows the status of all services.
 
 **Sample output:**
 ```
-🐝 BeeWise Status
+🐝 FinCue Status
 ==================
 
 System Services:
 ✓ PostgreSQL
 ✓ Redis
 
-BeeWise Services:
+FinCue Services:
 ✓ Backend API (PID: 12345, Port: 8000)
 ✓ Celery Worker (PID: 12346, Port: )
 ✓ Frontend (PID: 12347, Port: 3000)

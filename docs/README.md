@@ -1,4 +1,4 @@
-# BeeWise documentation
+# FinCue documentation
 
 Start with the main [README](../README.md) for an overview and a quick start.
 

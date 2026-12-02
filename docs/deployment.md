@@ -1,10 +1,10 @@
 # Deployment Guide
 
-This document outlines what you need to deploy BeeWise to production.
+This document outlines what you need to deploy FinCue to production.
 
 ## Overview
 
-BeeWise consists of multiple components that need to be deployed:
+FinCue consists of multiple components that need to be deployed:
 
 1. **Backend API** (FastAPI)
 2. **Consumer Frontend** (Next.js)
@@ -22,7 +22,7 @@ If you have a VPS or dedicated server, you can use Docker Compose:
 ```bash
 # 1. Clone repository
 git clone <your-repo-url>
-cd beewise
+cd fincue
 
 # 2. Configure environment variables
 cp backend/.env.example backend/.env
@@ -61,7 +61,7 @@ Deploy each component separately for better scalability and reliability.
 **Required environment variables:**
 ```bash
 # Database
-DATABASE_URL=postgresql://user:password@host:5432/beewise
+DATABASE_URL=postgresql://user:password@host:5432/fincue
 
 # JWT Secret
 JWT_SECRET=your-secure-random-secret-key
@@ -168,7 +168,7 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 - [ ] Set frontend API URLs correctly
 - [ ] Set `FRONTEND_URL` to the address users open, and list any other app address in `ALLOWED_ORIGINS` (the API only answers browsers from named origins)
 - [ ] Keep `DEBUG=false`
-- [ ] Run without the development servers: `BEEWISE_PROD=1 ./start.sh`, or `uvicorn` without `--reload` and `next build && next start`
+- [ ] Run without the development servers: `FINCUE_PROD=1 ./start.sh`, or `uvicorn` without `--reload` and `next build && next start`
 - [ ] Configure Plaid redirect URI for production domain
 - [ ] Add production domain to Plaid dashboard
 

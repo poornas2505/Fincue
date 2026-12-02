@@ -56,7 +56,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_allowed_origins(
         settings.frontend_url,
-        f"{settings.allowed_origins},{settings.beewise_lan_origins}",
+        f"{settings.allowed_origins},{settings.fincue_lan_origins}",
     ),
     allow_credentials=True,
     # Only what the two frontends send.

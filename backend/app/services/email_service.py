@@ -130,7 +130,7 @@ class EmailService:
         # Names are user-controlled, so raw interpolation would let a sender
         # inject links or markup into an email sent from our domain.
         owner_display_name = html.escape(
-            (owner_first_name or owner_name or "a BeeWise user")[:MAX_DISPLAY_NAME_LENGTH]
+            (owner_first_name or owner_name or "a FinCue user")[:MAX_DISPLAY_NAME_LENGTH]
         )
         
         access_description = "view and edit accounts" if access_level == "editor" else "view accounts"
@@ -143,7 +143,7 @@ class EmailService:
             f"{settings.frontend_url}/accept-invitation?token={quote(invitation_token or '', safe='')}"
         )
         
-        subject = f"You've been invited to collaborate on BeeWise"
+        subject = f"You've been invited to collaborate on FinCue"
         
         html_body = f"""
         <!DOCTYPE html>
@@ -191,12 +191,12 @@ class EmailService:
         </head>
         <body>
             <div class="header">
-                <h1>🐝 BeeWise</h1>
+                <h1>🐝 FinCue</h1>
             </div>
             <div class="content">
                 <h2>You've been invited to collaborate!</h2>
                 <p>Hello,</p>
-                <p><strong>{owner_display_name}</strong>{relationship_text} has invited you to collaborate on their BeeWise account.</p>
+                <p><strong>{owner_display_name}</strong>{relationship_text} has invited you to collaborate on their FinCue account.</p>
                 <p>You will have <strong>{access_description}</strong> access to their financial accounts.</p>
                 <p>To accept this invitation, you can either:</p>
                 <ol>
@@ -206,9 +206,9 @@ class EmailService:
                 <p style="text-align: center;">
                     <a href="{accept_url}" class="button">Accept Invitation</a>
                 </p>
-                <p>If you don't have a BeeWise account yet, you can <a href="{frontend_url}">sign up here</a> first, then accept the invitation.</p>
+                <p>If you don't have a FinCue account yet, you can <a href="{frontend_url}">sign up here</a> first, then accept the invitation.</p>
                 <div class="footer">
-                    <p>This is an automated email from BeeWise. If you didn't expect this invitation, you can safely ignore this email.</p>
+                    <p>This is an automated email from FinCue. If you didn't expect this invitation, you can safely ignore this email.</p>
                 </div>
             </div>
         </body>
