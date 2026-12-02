@@ -369,9 +369,9 @@ class TripDetectionService:
                 raise ValueError(f"Trip {existing_trip_id} not found or doesn't belong to user")
             
             # Link specified transactions to the existing trip
-            specified_transactions = db.query(Transaction).filter(
+            specified_transactions = db.query(Transaction).join(Account).join(Item).filter(
                 Transaction.id.in_(transaction_ids),
-                Transaction.account.has(Item.user_id == user_id)
+                Item.user_id == user_id
             ).all()
             
             for txn in specified_transactions:
@@ -459,9 +459,9 @@ class TripDetectionService:
             db.flush()  # Get trip ID
         
         # Link specified transactions to trip (including the travel category transaction)
-        specified_transactions = db.query(Transaction).filter(
+        specified_transactions = db.query(Transaction).join(Account).join(Item).filter(
             Transaction.id.in_(transaction_ids),
-            Transaction.account.has(Item.user_id == user_id)
+            Item.user_id == user_id
         ).all()
         
         for txn in specified_transactions:
@@ -550,8 +550,9 @@ class TripDetectionService:
         result = []
         for trip in trips:
             # Get transactions for this trip
-            transactions = db.query(Transaction).filter(
+            transactions = db.query(Transaction).join(Account).join(Item).filter(
                 Transaction.trip_id == trip.id,
+                Item.user_id == user_id,
                 Transaction.is_removed == False,
                 Transaction.is_pending == False
             ).all()
@@ -819,6 +820,10 @@ class TripDetectionService:
         
         for txn in current_transactions:
             txn.trip_id = None
+        
+        # The session does not autoflush, so write the unlinks now. Otherwise
+        # the candidate query below still sees these rows as linked and skips them.
+        db.flush()
         
         # Re-link transactions based on effective transaction date
         start_datetime = datetime.combine(trip.start_date, datetime.min.time())
