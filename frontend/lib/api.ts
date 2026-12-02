@@ -34,7 +34,7 @@ const REFRESH_KEY = 'auth_refresh_token'
 // token directly never sends a stale one.
 const REFRESH_EARLY_MS = 2 * 60 * 1000
 // Endpoints whose 401 means "wrong credentials", not "access token expired".
-const NO_REFRESH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/google/exchange']
+const NO_REFRESH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/refresh', '/auth/google/exchange']
 
 export interface AuthTokens {
   access_token: string
@@ -193,6 +193,7 @@ class ApiClient {
       const error = await response.json().catch(() => ({}))
       const errorObj = new Error(error.detail || `HTTP ${response.status}`)
       ;(errorObj as any).detail = error // Attach full error object
+      ;(errorObj as any).status = response.status
       throw errorObj
     }
 
@@ -217,13 +218,32 @@ class ApiClient {
     return data
   }
 
-  async register(email: string, password: string, name?: string) {
-    const data = await this.request('/auth/register', {
+  /**
+   * Start a password sign-up. Nobody is signed in yet: the account is created
+   * when the emailed link is confirmed with verifyEmail.
+   */
+  async register(email: string, password: string, name?: string): Promise<{ verification_required: boolean; email_sent: boolean }> {
+    return this.request('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ email, password, name }),
     })
+  }
+
+  /** Confirm a sign-up link with the sign-up password. Signs the new account in. */
+  async verifyEmail(token: string, password: string) {
+    const data = await this.request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    })
     this.setSession(data)
     return data
+  }
+
+  async resendVerification(email: string, password: string) {
+    return this.request('/auth/verify-email/resend', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
   }
 
   /**

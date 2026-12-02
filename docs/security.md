@@ -7,7 +7,8 @@ What BeeWise does to protect financial data, where each protection lives in the 
 Read this list before you run BeeWise for anyone other than yourself.
 
 - **Rate limiting covers only sign-in, sign-up, sync and the Plaid webhook.** Chat, property lookups, invitations and every other endpoint are not limited.
-- **Password sign-up does not verify the email address.** Anyone can register an address they do not own. Admin rights depend on the address, so only list addresses in `ADMIN_EMAILS` that are already registered by their owners, or that sign in with Google.
+- **Sign-up links are written to the backend log when SMTP is not set.** Anyone who can read that log can see them. A link still does nothing without the sign-up password.
+- **Password accounts created before sign-up required a confirmed email are not re-checked.** They keep signing in. Their password is removed the first time Google sign-in links to them. An account that was already linked to Google before this change keeps whatever password it had.
 - **No password reset by email, and no two-factor sign-in.** An operator resets a password with `backend/scripts/set_password.py`.
 - **Sessions are held in browser storage, not HttpOnly cookies.** Script running in the page could read the tokens. The content security policy reduces that risk but does not remove it.
 - **HTTPS is not on by default.** A default start serves plain HTTP on this computer only. Sharing on a network should use `BEEWISE_HTTPS=1`.
@@ -24,7 +25,11 @@ There are two ways to sign in.
 
 **Email and password.** `POST /auth/register` and `POST /auth/login`. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash. A wrong password, an unknown address and a deactivated account all return the same 401. Signing in never creates an account.
 
-**Google.** `GET /auth/google` starts the flow with a random `state` and a PKCE verifier, both kept in a short-lived HttpOnly cookie. The callback rejects a `state` that does not match that cookie, and rejects a Google account whose `email_verified` is not true. Returning users are matched on their Google account ID first. No token is put in the URL: the browser gets a single-use code that lasts 60 seconds, and the frontend swaps it for tokens with `POST /auth/google/exchange`.
+**Sign-up needs a confirmed email.** `POST /auth/register` signs nobody in and creates no account. It stores a pending sign-up and emails a single-use link that is valid for 24 hours (only a hash of the link token is stored). `POST /auth/verify-email` takes the token from the link together with the sign-up password, creates the account and signs it in. Because the password is required, the owner of an address cannot activate a stranger's sign-up by clicking the link, and a stranger's sign-up cannot block the owner's own. `POST /auth/verify-email/resend` sends a fresh link. Until the link is confirmed, sign-in answers 403 to the right password and the usual 401 to anything else. Sign-up answers the same way whether or not the address already has an account; the owner of an existing account gets an email saying so instead of a link. Without SMTP settings the link is written to the backend log.
+
+**One account per address.** Addresses are lowercased when they are received and looked up without regard to capitals, and the database has a unique index on `lower(email)`. `Boss@Example.com` and `boss@example.com` are the same account, so a look-alike cannot pick up the admin rights of an address in `ADMIN_EMAILS`.
+
+**Google.** `GET /auth/google` starts the flow with a random `state` and a PKCE verifier, both kept in a short-lived HttpOnly cookie. The callback rejects a `state` that does not match that cookie, and rejects a Google account whose `email_verified` is not true. Returning users are matched on their Google account ID first. Google sign-in never inherits an unproven password: pending sign-ups for the address are discarded, and when Google links to a password account whose email was never confirmed, that password is removed and its sessions end (`python3 scripts/set_password.py` sets a new one). No token is put in the URL: the browser gets a single-use code that lasts 60 seconds, and the frontend swaps it for tokens with `POST /auth/google/exchange`.
 
 **Tokens.**
 
@@ -78,6 +83,7 @@ Code: `backend/app/rate_limit.py`.
 | Routes | Limit |
 |---|---|
 | `POST /auth/login`, `POST /auth/register` | 5 per minute per client address, shared between the two |
+| `POST /auth/verify-email`, `POST /auth/verify-email/resend` | 5 per minute per client address, shared between the two |
 | Sync routes | 10 per minute per user |
 | `POST /webhooks/plaid` | 120 per minute per client address |
 
