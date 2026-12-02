@@ -43,6 +43,24 @@ from app.routers.admin import require_admin
 
 logger = logging.getLogger(__name__)
 
+
+# Names for common institutions, used when Plaid cannot be asked or does not
+# return one (for example with sandbox keys, or with seeded demo data).
+KNOWN_INSTITUTION_NAMES = {
+    'ins_129473': 'Etrade',
+    'ins_54': 'Robinhood',
+    'ins_14': 'Plaid Sandbox',
+    'ins_109508': 'Chase',
+    'ins_109509': 'Bank of America',
+    'ins_109510': 'Wells Fargo',
+    'ins_109511': 'Citibank',
+    'ins_109512': 'US Bank',
+    'ins_109513': 'Capital One',
+    'ins_109514': 'PNC',
+    'ins_109515': 'TD Bank',
+    'ins_109516': 'SunTrust',
+}
+
 router = APIRouter(tags=["accounts"])
 
 
@@ -241,27 +259,13 @@ def list_accounts(
                 if institution_data and institution_data.get('name'):
                     institution_name = institution_data['name']
                     institution_logo = institution_data.get('logo')  # Base64 logo if available
-            except Exception as e:
-                # If Plaid API fails, try static mapping as fallback
-                institution_name_map = {
-                    'ins_129473': 'Etrade',
-                    'ins_54': 'Robinhood',
-                    'ins_14': 'Plaid Sandbox',
-                    'ins_109508': 'Chase',
-                    'ins_109509': 'Bank of America',
-                    'ins_109510': 'Wells Fargo',
-                    'ins_109511': 'Citibank',
-                    'ins_109512': 'US Bank',
-                    'ins_109513': 'Capital One',
-                    'ins_109514': 'PNC',
-                    'ins_109515': 'TD Bank',
-                    'ins_109516': 'SunTrust',
-                }
-                institution_name = institution_name_map.get(institution_id)
-            
-            # Final fallback: use institution_id if we couldn't get a name
+            except Exception:
+                pass
+
+            # Plaid unreachable or no name returned: use the static mapping,
+            # then the institution id itself.
             if not institution_name:
-                institution_name = institution_id
+                institution_name = KNOWN_INSTITUTION_NAMES.get(institution_id, institution_id)
             
             institution_name_cache[institution_id] = {
                 'name': institution_name,
@@ -824,27 +828,13 @@ def get_investment_portfolio(
                 if institution_data and institution_data.get('name'):
                     institution_name = institution_data['name']
                     institution_logo = institution_data.get('logo')  # Base64 logo if available
-            except Exception as e:
-                # If Plaid API fails, try static mapping as fallback
-                institution_name_map = {
-                    'ins_129473': 'Etrade',
-                    'ins_54': 'Robinhood',
-                    'ins_14': 'Plaid Sandbox',
-                    'ins_109508': 'Chase',
-                    'ins_109509': 'Bank of America',
-                    'ins_109510': 'Wells Fargo',
-                    'ins_109511': 'Citibank',
-                    'ins_109512': 'US Bank',
-                    'ins_109513': 'Capital One',
-                    'ins_109514': 'PNC',
-                    'ins_109515': 'TD Bank',
-                    'ins_109516': 'SunTrust',
-                }
-                institution_name = institution_name_map.get(institution_id)
-            
-            # Final fallback: use institution_id if we couldn't get a name
+            except Exception:
+                pass
+
+            # Plaid unreachable or no name returned: use the static mapping,
+            # then the institution id itself.
             if not institution_name:
-                institution_name = institution_id
+                institution_name = KNOWN_INSTITUTION_NAMES.get(institution_id, institution_id)
             
             institution_name_cache[institution_id] = {
                 'name': institution_name,

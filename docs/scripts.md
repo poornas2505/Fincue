@@ -166,6 +166,18 @@ tail -f logs/backend.log
 
 ---
 
+## 🎭 Demo data
+
+`backend/scripts/seed_demo_data.py` fills a local database with one synthetic household: a year of checking, savings and card activity, a mortgage, two brokerage accounts with holdings, a home, two confirmed trips (and one the app will suggest), and a finance note for the Overview page. Nothing is fetched from Plaid, and every name, account and amount is invented. Dates are relative to today, so the data always looks current.
+
+```bash
+cd backend
+python scripts/seed_demo_data.py           # create demo@example.com
+python scripts/seed_demo_data.py --reset   # delete and recreate it
+```
+
+Sign in with `demo@example.com` and `fincue-demo-2026`. `--email` and `--password` change those. If the database has no tables yet, the script creates them from the models. Use it on a development database only. It was used to make the screenshots in [docs/screenshots](screenshots).
+
 ## 📝 Log Files
 
 When using `./start.sh`, logs are written to:
