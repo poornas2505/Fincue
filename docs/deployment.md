@@ -166,6 +166,9 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 - [ ] Set production database URL
 - [ ] Configure Redis/Celery broker
 - [ ] Set frontend API URLs correctly
+- [ ] Set `FRONTEND_URL` to the address users open, and list any other app address in `ALLOWED_ORIGINS` (the API only answers browsers from named origins)
+- [ ] Keep `DEBUG=false`
+- [ ] Run without the development servers: `BEEWISE_PROD=1 ./start.sh`, or `uvicorn` without `--reload` and `next build && next start`
 - [ ] Configure Plaid redirect URI for production domain
 - [ ] Add production domain to Plaid dashboard
 

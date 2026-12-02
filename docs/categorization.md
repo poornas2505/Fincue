@@ -41,6 +41,8 @@ OPENAI_MODEL=gpt-4o-mini
 ENABLE_AI_CATEGORIZATION=true
 ```
 
+AI categorization is **off by default**. When it is on, the merchant name, description and amount of each transaction that no built-in rule matches are sent to OpenAI. Merchant text can contain people's names, for example in Zelle descriptors. The category that comes back is remembered per merchant name and reused for every user of this installation.
+
 **Get your API key:** https://platform.openai.com/api-keys
 
 ### 2. Install Dependencies (Already Done)

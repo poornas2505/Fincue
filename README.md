@@ -9,6 +9,19 @@ BeeWise is an MVP personal finance platform that:
 - Prevents duplicate accounts with smart validation
 - Exports data to CSV
 
+## Not implemented yet
+
+BeeWise is an MVP. Before running it for anyone other than yourself, know what it does not do yet:
+
+- Rate limiting covers only sign-in, sign-up, sync and the Plaid webhook. Other endpoints are not limited.
+- Password sign-up does not verify the email address, and there is no password reset by email or two-factor sign-in.
+- Sign-in tokens are kept in browser storage, not HttpOnly cookies.
+- HTTPS is not on by default. A default start serves plain HTTP on this computer only.
+- Only Plaid access tokens are encrypted in the database. Transactions, balances and emails are plain rows.
+- There is no audit log, no automated data retention, and no independent security review.
+
+The full list, and everything that is implemented, is in [docs/security.md](docs/security.md).
+
 ## Quick start
 
 You need Python 3.11+, Node.js 20.9+, PostgreSQL 14+, Redis, and a free [Plaid](https://dashboard.plaid.com/signup) sandbox account.
@@ -32,7 +45,7 @@ npm run dev
 
 Open http://localhost:3000, click **Connect Account**, and sign in to the Plaid sandbox with `user_good` / `pass_good`.
 
-Once everything is installed, `./start.sh` and `./stop.sh` start and stop all services, and `./dev.sh` runs them with auto-reload.
+Once everything is installed, `./start.sh` and `./stop.sh` start and stop all services, and `./dev.sh` runs them with auto-reload. `BEEWISE_PROD=1 ./start.sh` runs optimized builds without the development servers.
 
 The full walkthrough, including Docker, the Celery worker, the admin app and troubleshooting, is in **[docs/setup.md](docs/setup.md)**.
 
@@ -99,11 +112,16 @@ Users cannot change their own tier. There is no payment integration yet, so a ti
 
 ## Security
 
-- **Per-user encryption**: Plaid access tokens are encrypted with PBKDF2-derived keys, unique per user
-- **JWT authentication**: every data endpoint requires a signed token, and queries are filtered by the signed-in user
+- **Sign-in**: email and password (scrypt hashes) or Google, with 30-minute access tokens and rotating refresh tokens that can be revoked
+- **Per-user data**: every data endpoint requires a signed-in user, and queries are filtered by that user
+- **Encrypted Plaid tokens**: encrypted with keys derived per user, and the master key can be rotated without re-linking banks
+- **Verified webhooks**: Plaid webhooks are checked against Plaid's signature
+- **Local by default**: the app, Postgres and Redis listen on this computer only unless you choose to share them
 - **Secrets in the environment**: no keys ship with the code; `backend/.env` is gitignored
 
-Plaid webhooks are verified against Plaid's signature, and sign-in, sync and the webhook are rate limited. Other endpoints are not rate limited yet. Details are in [docs/security.md](docs/security.md).
+What is still missing is listed under [Not implemented yet](#not-implemented-yet). Details are in [docs/security.md](docs/security.md).
+
+**Data sent to other services.** Bank data comes from Plaid. A property's address is sent to Zillow when you add a home. AI categorization is off by default: if you set `ENABLE_AI_CATEGORIZATION=true`, the merchant name, description and amount of transactions that no built-in rule matches are sent to OpenAI, and merchant text can contain people's names. Finance chat runs on a local model.
 
 ## Configuration and API keys
 
@@ -120,7 +138,7 @@ python3 scripts/generate_keys.py   # prints ENCRYPTION_KEY and JWT_SECRET to pas
 | `PLAID_CLIENT_ID`, `PLAID_SECRET` | Yes | Linking bank and investment accounts | [Plaid dashboard](https://dashboard.plaid.com/developers/keys) (sandbox is free) |
 | `ENCRYPTION_KEY` | Yes | Encrypting stored Plaid tokens | `python3 scripts/generate_keys.py` |
 | `JWT_SECRET` | Yes | Signing login tokens | `python3 scripts/generate_keys.py` |
-| `OPENAI_API_KEY` | No | AI transaction categorization | [OpenAI API keys](https://platform.openai.com/api-keys) |
+| `OPENAI_API_KEY`, `ENABLE_AI_CATEGORIZATION=true` | No | AI transaction categorization (off by default) | [OpenAI API keys](https://platform.openai.com/api-keys) |
 | `POLYGON_API_KEY` | No | Live stock prices | [Polygon.io](https://polygon.io/dashboard/api-keys), or `./add_polygon_key.sh YOUR_KEY` |
 | `ALPHA_VANTAGE_API_KEY` | No | Live stock prices | [Alpha Vantage](https://www.alphavantage.co/support/#api-key) |
 | `FINNHUB_API_KEY` | No | Live stock prices | [Finnhub](https://finnhub.io/dashboard) |
@@ -128,6 +146,7 @@ python3 scripts/generate_keys.py   # prints ENCRYPTION_KEY and JWT_SECRET to pas
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Sign in with Google | [Google Cloud console](https://console.cloud.google.com/apis/credentials), see [docs/google-oauth.md](docs/google-oauth.md) |
 | `SMTP_*` | No | Collaborator invitation emails | Your email provider, see [docs/email.md](docs/email.md) |
 | `ADMIN_EMAILS` | No | Who can open the admin app. Empty means nobody | Your own email addresses, comma-separated |
+| `ALLOWED_ORIGINS` | No | Extra browser addresses allowed to call the API. Localhost and `FRONTEND_URL` are always allowed | The address you open the app from, for example `http://192.168.1.20:3000` |
 
 See `backend/.env.example` for the full list, including database and Redis URLs. Never commit a real key. If one is ever committed, rotate it, because it stays in git history.
 

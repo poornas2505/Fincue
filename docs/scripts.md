@@ -42,7 +42,15 @@ Starts backend, worker, and frontend as background processes.
 on `127.0.0.1`. To open the app from another device, start it with
 `BEEWISE_HTTPS=1 ./start.sh`, which shares one HTTPS address and keeps the plain
 HTTP ports local. `BEEWISE_HOST=0.0.0.0` puts the plain HTTP ports on the network
-and should only be used on a network you fully trust.
+and should only be used on a network you fully trust. In that mode the script
+also tells the API and both apps this computer's network address, so pages opened
+from another device are allowed to call the API.
+
+**Production mode:** `BEEWISE_PROD=1 ./start.sh` runs the API without auto-reload
+and both frontends as optimized builds (`next build`, then `next start`) instead
+of the development servers. The first start takes longer because of the build.
+Build output goes to `logs/frontend-build.log` and `logs/admin-frontend-build.log`.
+Use this mode whenever anyone other than you can reach the app.
 
 **After running:**
 ```bash
