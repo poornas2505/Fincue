@@ -1,0 +1,81 @@
+"""Application configuration."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings."""
+    
+    # Database
+    database_url: str = "postgresql://localhost/beewise"
+    
+    # Plaid
+    plaid_client_id: str
+    plaid_secret: str
+    plaid_env: str = "sandbox"  # sandbox, development, production
+    plaid_products: str = "transactions,investments"
+    plaid_redirect_uri: str | None = None
+    plaid_webhook_url: str | None = None
+    
+    # Security
+    encryption_key: str  # 32-byte base64 encoded key
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+    
+    # Redis/Celery
+    redis_url: str = "redis://localhost:6379/0"
+    celery_broker_url: str = "redis://localhost:6379/1"
+    celery_result_backend: str = "redis://localhost:6379/2"
+    
+    # Feature Flags
+    enable_investments: bool = True
+    enable_recurring: bool = True
+    dry_run_link: bool = False
+    
+    # App
+    app_name: str = "BeeWise"
+    debug: bool = False
+    # Admin: comma-separated emails allowed to access /admin (set in .env only, never commit)
+    admin_emails: str = ""
+    
+    # OpenAI (for transaction categorization only)
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-6-luna"
+    enable_ai_categorization: bool = True
+
+    # Local model for the finance health note. Runs on this computer through Ollama.
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    # Same weights as qwen3:30b-a3b, with the thinking block closed so it answers directly.
+    ollama_model: str = "beewise-health"
+    
+    # Google OAuth
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    
+    # Alpha Vantage API
+    alpha_vantage_api_key: str | None = None
+    
+    # Finnhub API
+    finnhub_api_key: str | None = None
+    
+    # Polygon.io API
+    polygon_api_key: str | None = None
+    
+    # Zillow API
+    zillow_api_key: str | None = None
+    
+    # Email (SMTP)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_from_name: str = "BeeWise"
+    smtp_use_tls: bool = True
+    frontend_url: str = "http://localhost:3000"  # For invitation links
+    
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
+
+
+settings = Settings()
+
